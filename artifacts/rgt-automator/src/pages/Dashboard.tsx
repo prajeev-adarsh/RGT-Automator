@@ -575,6 +575,24 @@ export default function Dashboard() {
 
 const VARIATIONS = ["A", "B", "C", "D"];
 
+// Compact badge showing whether a voice layer is active.
+function LayerBadge({ label, active, title }: { label: string; active: boolean; title: string }) {
+  return (
+    <span
+      title={title}
+      aria-label={title}
+      data-active={active}
+      className={`px-1.5 py-0.5 rounded-sm text-[10px] font-mono font-bold border leading-none transition-colors ${
+        active
+          ? "bg-accent/20 text-accent border-accent/50"
+          : "bg-black/40 text-muted-foreground/50 border-white/10"
+      }`}
+    >
+      {label}
+    </span>
+  );
+}
+
 // Subcomponent for the cards
 function RegistrationCard({ 
   config, 
@@ -621,8 +639,26 @@ function RegistrationCard({
         <div className="absolute top-4 right-4 text-6xl font-black font-mono text-muted/20 select-none pointer-events-none">
           {config.buttonNumber}
         </div>
-        <CardTitle className="flex items-center justify-between z-10 relative">
+        <CardTitle className="flex items-center justify-between gap-2 z-10 relative">
           <span className="text-sm font-mono text-muted-foreground">REG MEMORY {config.buttonNumber}</span>
+          <div
+            className="flex items-center gap-1"
+            role="group"
+            aria-label="Active voice layers"
+            data-testid={`layer-summary-${config.buttonNumber}`}
+          >
+            <LayerBadge label="R1" active title="Right 1 voice (always on)" />
+            <LayerBadge
+              label="R2"
+              active={config.rightHandVoice2.enabled}
+              title={`Right 2 voice ${config.rightHandVoice2.enabled ? "active" : "off"}`}
+            />
+            <LayerBadge
+              label="L"
+              active={config.leftHandVoice.enabled}
+              title={`Left voice ${config.leftHandVoice.enabled ? "active" : "off"}`}
+            />
+          </div>
         </CardTitle>
         <div className="mt-2 z-10 relative">
           <h3 className="text-2xl font-bold uppercase tracking-wide text-white">{config.sectionName}</h3>
