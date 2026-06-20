@@ -8,10 +8,20 @@
 import type { CatalogEntry } from './catalogEntry';
 
 /**
- * An optional voice layer (Right 2 or Left) that can be enabled or disabled independently of the always-on Right 1 voice.
+ * An optional voice layer (Right 2 or Left) that can be enabled or disabled independently of the always-on Right 1 voice. Volume is a MIDI level (0-127) and octave is a shift in octaves (-2 to +2).
 
  */
 export interface VoiceLayer {
   voice: CatalogEntry;
   enabled: boolean;
+  /**
+     * @minimum 0
+     * @maximum 127
+     */
+  volume: number;
+  /**
+     * @minimum -2
+     * @maximum 2
+     */
+  octave: number;
 }

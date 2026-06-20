@@ -21,6 +21,16 @@ export interface ButtonConfig {
   style: CatalogEntry;
   variation: string;
   rightHandVoice: CatalogEntry;
+  /**
+     * @minimum 0
+     * @maximum 127
+     */
+  rightHandVolume: number;
+  /**
+     * @minimum -2
+     * @maximum 2
+     */
+  rightHandOctave: number;
   rightHandVoice2: VoiceLayer;
   leftHandVoice: VoiceLayer;
   effects: string[];

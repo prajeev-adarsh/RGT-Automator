@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Slider } from "@/components/ui/slider";
 import {
   Dialog,
   DialogContent,
@@ -45,6 +46,8 @@ export interface CatalogEntry {
 export interface VoiceLayer {
   voice: CatalogEntry;
   enabled: boolean;
+  volume: number;
+  octave: number;
 }
 
 export interface EffectEntry {
@@ -62,6 +65,8 @@ export interface ButtonConfig {
   style: CatalogEntry;
   variation: string;
   rightHandVoice: CatalogEntry;
+  rightHandVolume: number;
+  rightHandOctave: number;
   rightHandVoice2: VoiceLayer;
   leftHandVoice: VoiceLayer;
   effects: string[];
@@ -198,6 +203,40 @@ export default function Dashboard() {
       ...b,
       [layer]: { ...b[layer], enabled },
     }));
+  };
+
+  const handleLayerVolumeChange = (
+    buttonNumber: number,
+    layer: "rightHandVoice2" | "leftHandVoice",
+    volume: number,
+  ) => {
+    const clamped = Math.max(0, Math.min(127, Math.round(volume)));
+    updateButton(buttonNumber, b => ({
+      ...b,
+      [layer]: { ...b[layer], volume: clamped },
+    }));
+  };
+
+  const handleLayerOctaveChange = (
+    buttonNumber: number,
+    layer: "rightHandVoice2" | "leftHandVoice",
+    octave: number,
+  ) => {
+    const clamped = Math.max(-2, Math.min(2, Math.round(octave)));
+    updateButton(buttonNumber, b => ({
+      ...b,
+      [layer]: { ...b[layer], octave: clamped },
+    }));
+  };
+
+  const handleRightHandVolumeChange = (buttonNumber: number, volume: number) => {
+    const clamped = Math.max(0, Math.min(127, Math.round(volume)));
+    updateButton(buttonNumber, b => ({ ...b, rightHandVolume: clamped }));
+  };
+
+  const handleRightHandOctaveChange = (buttonNumber: number, octave: number) => {
+    const clamped = Math.max(-2, Math.min(2, Math.round(octave)));
+    updateButton(buttonNumber, b => ({ ...b, rightHandOctave: clamped }));
   };
 
   const handleStyleChange = (buttonNumber: number, styleName: string) => {
@@ -555,6 +594,10 @@ export default function Dashboard() {
                   onVoiceChange={handleVoiceChange}
                   onLayerVoiceChange={handleLayerVoiceChange}
                   onLayerToggle={handleLayerToggle}
+                  onLayerVolumeChange={handleLayerVolumeChange}
+                  onLayerOctaveChange={handleLayerOctaveChange}
+                  onRightHandVolumeChange={handleRightHandVolumeChange}
+                  onRightHandOctaveChange={handleRightHandOctaveChange}
                   onStyleChange={handleStyleChange}
                   onVariationChange={handleVariationChange}
                   onEffectToggle={handleEffectToggle}
@@ -597,6 +640,10 @@ function RegistrationCard({
   onVoiceChange,
   onLayerVoiceChange,
   onLayerToggle,
+  onLayerVolumeChange,
+  onLayerOctaveChange,
+  onRightHandVolumeChange,
+  onRightHandOctaveChange,
   onStyleChange,
   onVariationChange,
   onEffectToggle,
@@ -608,6 +655,10 @@ function RegistrationCard({
   onVoiceChange: (btn: number, voice: string) => void;
   onLayerVoiceChange: (btn: number, layer: "rightHandVoice2" | "leftHandVoice", voice: string) => void;
   onLayerToggle: (btn: number, layer: "rightHandVoice2" | "leftHandVoice", enabled: boolean) => void;
+  onLayerVolumeChange: (btn: number, layer: "rightHandVoice2" | "leftHandVoice", volume: number) => void;
+  onLayerOctaveChange: (btn: number, layer: "rightHandVoice2" | "leftHandVoice", octave: number) => void;
+  onRightHandVolumeChange: (btn: number, volume: number) => void;
+  onRightHandOctaveChange: (btn: number, octave: number) => void;
   onStyleChange: (btn: number, style: string) => void;
   onVariationChange: (btn: number, variation: string) => void;
   onEffectToggle: (btn: number, effect: string) => void;
@@ -746,6 +797,13 @@ function RegistrationCard({
                 ))}
               </SelectContent>
             </Select>
+            <VoiceLevelControls
+              idPrefix={`right1-${config.buttonNumber}`}
+              volume={config.rightHandVolume}
+              octave={config.rightHandOctave}
+              onVolumeChange={(v) => onRightHandVolumeChange(config.buttonNumber, v)}
+              onOctaveChange={(o) => onRightHandOctaveChange(config.buttonNumber, o)}
+            />
           </div>
 
           {/* Right 2 — optional layer */}
@@ -757,6 +815,8 @@ function RegistrationCard({
             catalog={catalog}
             onLayerVoiceChange={onLayerVoiceChange}
             onLayerToggle={onLayerToggle}
+            onLayerVolumeChange={onLayerVolumeChange}
+            onLayerOctaveChange={onLayerOctaveChange}
           />
 
           {/* Left — optional layer */}
@@ -768,6 +828,8 @@ function RegistrationCard({
             catalog={catalog}
             onLayerVoiceChange={onLayerVoiceChange}
             onLayerToggle={onLayerToggle}
+            onLayerVolumeChange={onLayerVolumeChange}
+            onLayerOctaveChange={onLayerOctaveChange}
           />
         </div>
 
@@ -875,6 +937,8 @@ function VoiceLayerControl({
   catalog,
   onLayerVoiceChange,
   onLayerToggle,
+  onLayerVolumeChange,
+  onLayerOctaveChange,
 }: {
   buttonNumber: number;
   layerKey: "rightHandVoice2" | "leftHandVoice";
@@ -883,6 +947,8 @@ function VoiceLayerControl({
   catalog?: { voices: CatalogEntry[]; styles: CatalogEntry[]; effects: EffectEntry[] };
   onLayerVoiceChange: (btn: number, layer: "rightHandVoice2" | "leftHandVoice", voice: string) => void;
   onLayerToggle: (btn: number, layer: "rightHandVoice2" | "leftHandVoice", enabled: boolean) => void;
+  onLayerVolumeChange: (btn: number, layer: "rightHandVoice2" | "leftHandVoice", volume: number) => void;
+  onLayerOctaveChange: (btn: number, layer: "rightHandVoice2" | "leftHandVoice", octave: number) => void;
 }) {
   return (
     <div className={`space-y-1.5 transition-opacity ${layer.enabled ? "opacity-100" : "opacity-50"}`}>
@@ -927,6 +993,93 @@ function VoiceLayerControl({
           ))}
         </SelectContent>
       </Select>
+      <VoiceLevelControls
+        idPrefix={`${layerKey}-${buttonNumber}`}
+        volume={layer.volume}
+        octave={layer.octave}
+        disabled={!layer.enabled}
+        onVolumeChange={(v) => onLayerVolumeChange(buttonNumber, layerKey, v)}
+        onOctaveChange={(o) => onLayerOctaveChange(buttonNumber, layerKey, o)}
+      />
+    </div>
+  );
+}
+
+const OCTAVE_MIN = -2;
+const OCTAVE_MAX = 2;
+
+// Per-voice volume (0-127 MIDI) and octave shift (-2..+2) controls shared by
+// the always-on Right 1 voice and the optional Right 2 / Left layers.
+function VoiceLevelControls({
+  idPrefix,
+  volume,
+  octave,
+  disabled = false,
+  onVolumeChange,
+  onOctaveChange,
+}: {
+  idPrefix: string;
+  volume: number;
+  octave: number;
+  disabled?: boolean;
+  onVolumeChange: (volume: number) => void;
+  onOctaveChange: (octave: number) => void;
+}) {
+  const safeVolume = Number.isFinite(volume) ? volume : 100;
+  const safeOctave = Number.isFinite(octave) ? octave : 0;
+  const octaveLabel = safeOctave > 0 ? `+${safeOctave}` : `${safeOctave}`;
+
+  return (
+    <div className={`flex items-center gap-3 pt-0.5 ${disabled ? "opacity-60" : ""}`}>
+      <div className="flex-1 space-y-1">
+        <div className="flex items-center justify-between">
+          <span className="text-[10px] font-mono text-muted-foreground">VOL</span>
+          <span className="text-[10px] font-mono text-foreground tabular-nums" data-testid={`volume-value-${idPrefix}`}>
+            {safeVolume}
+          </span>
+        </div>
+        <Slider
+          min={0}
+          max={127}
+          step={1}
+          value={[safeVolume]}
+          disabled={disabled}
+          onValueChange={(vals) => onVolumeChange(vals[0])}
+          aria-label="Volume"
+          data-testid={`volume-slider-${idPrefix}`}
+        />
+      </div>
+      <div className="space-y-1">
+        <span className="text-[10px] font-mono text-muted-foreground block text-center">OCT</span>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            disabled={disabled || safeOctave <= OCTAVE_MIN}
+            onClick={() => onOctaveChange(safeOctave - 1)}
+            aria-label="Octave down"
+            data-testid={`octave-down-${idPrefix}`}
+            className="h-6 w-6 rounded border border-white/10 bg-black/40 text-sm font-mono text-muted-foreground hover:border-accent/40 hover:text-accent disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center justify-center"
+          >
+            −
+          </button>
+          <span
+            className="w-7 text-center text-xs font-mono font-bold text-foreground tabular-nums"
+            data-testid={`octave-value-${idPrefix}`}
+          >
+            {octaveLabel}
+          </span>
+          <button
+            type="button"
+            disabled={disabled || safeOctave >= OCTAVE_MAX}
+            onClick={() => onOctaveChange(safeOctave + 1)}
+            aria-label="Octave up"
+            data-testid={`octave-up-${idPrefix}`}
+            className="h-6 w-6 rounded border border-white/10 bg-black/40 text-sm font-mono text-muted-foreground hover:border-accent/40 hover:text-accent disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center justify-center"
+          >
+            +
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

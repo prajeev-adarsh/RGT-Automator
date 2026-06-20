@@ -139,15 +139,26 @@ components:
       type: object
       description: >
         An optional voice layer (Right 2 or Left) that can be enabled or
-        disabled independently of the always-on Right 1 voice.
+        disabled independently of the always-on Right 1 voice. Volume is a MIDI
+        level (0-127) and octave is a shift in octaves (-2 to +2).
       properties:
         voice:
           $ref: "#/components/schemas/CatalogEntry"
         enabled:
           type: boolean
+        volume:
+          type: integer
+          minimum: 0
+          maximum: 127
+        octave:
+          type: integer
+          minimum: -2
+          maximum: 2
       required:
         - voice
         - enabled
+        - volume
+        - octave
     ButtonConfig:
       type: object
       description: A single Yamaha Registration Button configuration (1-4).
@@ -170,6 +181,14 @@ components:
           type: string
         rightHandVoice:
           $ref: "#/components/schemas/CatalogEntry"
+        rightHandVolume:
+          type: integer
+          minimum: 0
+          maximum: 127
+        rightHandOctave:
+          type: integer
+          minimum: -2
+          maximum: 2
         rightHandVoice2:
           $ref: "#/components/schemas/VoiceLayer"
         leftHandVoice:
@@ -185,6 +204,8 @@ components:
         - style
         - variation
         - rightHandVoice
+        - rightHandVolume
+        - rightHandOctave
         - rightHandVoice2
         - leftHandVoice
         - effects

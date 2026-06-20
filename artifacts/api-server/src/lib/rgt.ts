@@ -78,6 +78,8 @@ export interface AudioAnalysis {
 export interface VoiceLayer {
   voice: CatalogEntry;
   enabled: boolean;
+  volume: number;
+  octave: number;
 }
 
 export interface ButtonConfig {
@@ -90,6 +92,8 @@ export interface ButtonConfig {
   style: CatalogEntry;
   variation: string;
   rightHandVoice: CatalogEntry;
+  rightHandVolume: number;
+  rightHandOctave: number;
   rightHandVoice2: VoiceLayer;
   leftHandVoice: VoiceLayer;
   effects: string[];
@@ -227,16 +231,36 @@ function effectsFor(
   return effects;
 }
 
+// Right 1 is always on; its level rises with the section's energy class.
+function rightHandLevelFor(cls: EnergyClass): { volume: number; octave: number } {
+  const volume: Record<EnergyClass, number> = {
+    low: 100,
+    mid: 100,
+    high: 110,
+    peak: 115,
+  };
+  return { volume: volume[cls], octave: 0 };
+}
+
 function rightLayerFor(catalog: Catalog, cls: EnergyClass): VoiceLayer {
   const enabled = cls === "high" || cls === "peak";
   const voiceName = cls === "peak" ? "Sweep Pad" : "Live! Strings";
-  return { voice: findVoice(catalog, voiceName), enabled };
+  const volume = cls === "peak" ? 85 : cls === "high" ? 95 : 80;
+  const octave = cls === "high" ? 1 : 0;
+  return { voice: findVoice(catalog, voiceName), enabled, volume, octave };
 }
 
 function leftLayerFor(catalog: Catalog, cls: EnergyClass): VoiceLayer {
   const enabled = cls === "low" || cls === "mid";
   const voiceName = cls === "low" ? "Warm Pad" : "Jazz Organ";
-  return { voice: findVoice(catalog, voiceName), enabled };
+  const volume: Record<EnergyClass, number> = {
+    low: 75,
+    mid: 80,
+    high: 90,
+    peak: 85,
+  };
+  // Left-hand voices sit in the bass register, shifted down an octave.
+  return { voice: findVoice(catalog, voiceName), enabled, volume: volume[cls], octave: -1 };
 }
 
 function deriveSongTitle(filename: string): string {
@@ -257,6 +281,7 @@ export function buildRegistration(analysis: AudioAnalysis): RegistrationResult {
 
   const buttons: ButtonConfig[] = analysis.sections.map((section, index) => {
     const cls = energyClass(section.energy);
+    const rightLevel = rightHandLevelFor(cls);
     return {
       buttonNumber: index + 1,
       sectionName: names[index],
@@ -270,6 +295,8 @@ export function buildRegistration(analysis: AudioAnalysis): RegistrationResult {
         catalog,
         rightHandVoiceFor(cls, section.brightness),
       ),
+      rightHandVolume: rightLevel.volume,
+      rightHandOctave: rightLevel.octave,
       rightHandVoice2: rightLayerFor(catalog, cls),
       leftHandVoice: leftLayerFor(catalog, cls),
       effects: effectsFor(cls, section.brightness, mode, tempo),

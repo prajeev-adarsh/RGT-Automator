@@ -66,6 +66,26 @@ export const ProcessAudioBody = zod.object({
 }).describe('Measured features for one detected structural section of the song. Values are normalized 0-100 unless noted.\n'))
 }).describe('Real musical features extracted from the uploaded audio (decoded and analyzed client-side via the Web Audio API).\n')
 
+export const processAudioResponseButtonsItemRightHandVolumeMin = 0;
+export const processAudioResponseButtonsItemRightHandVolumeMax = 127;
+
+export const processAudioResponseButtonsItemRightHandOctaveMin = -2;
+export const processAudioResponseButtonsItemRightHandOctaveMax = 2;
+
+export const processAudioResponseButtonsItemRightHandVoice2VolumeMin = 0;
+export const processAudioResponseButtonsItemRightHandVoice2VolumeMax = 127;
+
+export const processAudioResponseButtonsItemRightHandVoice2OctaveMin = -2;
+export const processAudioResponseButtonsItemRightHandVoice2OctaveMax = 2;
+
+export const processAudioResponseButtonsItemLeftHandVoiceVolumeMin = 0;
+export const processAudioResponseButtonsItemLeftHandVoiceVolumeMax = 127;
+
+export const processAudioResponseButtonsItemLeftHandVoiceOctaveMin = -2;
+export const processAudioResponseButtonsItemLeftHandVoiceOctaveMax = 2;
+
+
+
 export const ProcessAudioResponse = zod.object({
   "songTitle": zod.string(),
   "sourceFilename": zod.string(),
@@ -95,6 +115,8 @@ export const ProcessAudioResponse = zod.object({
   "lsb": zod.number(),
   "pc": zod.number()
 }).describe('A Yamaha catalog entry with MIDI bank\/program addressing.'),
+  "rightHandVolume": zod.number().min(processAudioResponseButtonsItemRightHandVolumeMin).max(processAudioResponseButtonsItemRightHandVolumeMax),
+  "rightHandOctave": zod.number().min(processAudioResponseButtonsItemRightHandOctaveMin).max(processAudioResponseButtonsItemRightHandOctaveMax),
   "rightHandVoice2": zod.object({
   "voice": zod.object({
   "name": zod.string(),
@@ -103,8 +125,10 @@ export const ProcessAudioResponse = zod.object({
   "lsb": zod.number(),
   "pc": zod.number()
 }).describe('A Yamaha catalog entry with MIDI bank\/program addressing.'),
-  "enabled": zod.boolean()
-}).describe('An optional voice layer (Right 2 or Left) that can be enabled or disabled independently of the always-on Right 1 voice.\n'),
+  "enabled": zod.boolean(),
+  "volume": zod.number().min(processAudioResponseButtonsItemRightHandVoice2VolumeMin).max(processAudioResponseButtonsItemRightHandVoice2VolumeMax),
+  "octave": zod.number().min(processAudioResponseButtonsItemRightHandVoice2OctaveMin).max(processAudioResponseButtonsItemRightHandVoice2OctaveMax)
+}).describe('An optional voice layer (Right 2 or Left) that can be enabled or disabled independently of the always-on Right 1 voice. Volume is a MIDI level (0-127) and octave is a shift in octaves (-2 to +2).\n'),
   "leftHandVoice": zod.object({
   "voice": zod.object({
   "name": zod.string(),
@@ -113,8 +137,10 @@ export const ProcessAudioResponse = zod.object({
   "lsb": zod.number(),
   "pc": zod.number()
 }).describe('A Yamaha catalog entry with MIDI bank\/program addressing.'),
-  "enabled": zod.boolean()
-}).describe('An optional voice layer (Right 2 or Left) that can be enabled or disabled independently of the always-on Right 1 voice.\n'),
+  "enabled": zod.boolean(),
+  "volume": zod.number().min(processAudioResponseButtonsItemLeftHandVoiceVolumeMin).max(processAudioResponseButtonsItemLeftHandVoiceVolumeMax),
+  "octave": zod.number().min(processAudioResponseButtonsItemLeftHandVoiceOctaveMin).max(processAudioResponseButtonsItemLeftHandVoiceOctaveMax)
+}).describe('An optional voice layer (Right 2 or Left) that can be enabled or disabled independently of the always-on Right 1 voice. Volume is a MIDI level (0-127) and octave is a shift in octaves (-2 to +2).\n'),
   "effects": zod.array(zod.string())
 }).describe('A single Yamaha Registration Button configuration (1-4).'))
 })
