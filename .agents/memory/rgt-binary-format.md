@@ -34,5 +34,10 @@ The app's own `song_data*.rgt` exports are plain JSON blueprints — the keyboar
 ## Tooling note
 `xxd`/`python3`/`tsx` are unavailable in the sandbox. Use `od -A x -t x1z`, `strings`, and `node` (Buffer.readUInt16BE etc.). Research scripts live in `.local/rgt-research/`.
 
+## Patchable scope (template-patch approach)
+- **Voices for ALL parts are transplantable** by swapping a part's three GPm chunks as a unit — block (0x0b/0x0f/0x13/0x17), aux (0x0d/0x11/0x15/0x19), path (0x42/0x43/0x44/0x45) — copied byte-for-byte from another slot's same part in the same bank. Transplant only into parts already present in the target slot (skip safely otherwise); never copy one part's block into a different part (cross-part = corruption).
+- Only the R1 swap + rename were hardware-confirmed; R2/R3/L use the identical mechanism but are not yet individually hardware-validated, so have the user verify on the keyboard.
+- **Styles and effects are NOT reverse-engineered** — do not byte-patch them. Leave them as-is from the template or the bank may fail to load. Generating a bank "from a song" therefore means: rename slots + transplant voices per part; styles/effects stay template-native until their format is RE'd and hardware-validated.
+
 ## Validation must happen on hardware
 There is no way to verify a generated bank loads except by the user testing on the actual PSR-SX900. Iterate: make one minimal safe change, have user load it, confirm, then expand.

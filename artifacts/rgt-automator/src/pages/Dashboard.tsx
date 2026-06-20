@@ -167,8 +167,10 @@ export default function Dashboard() {
   const [templateBase64, setTemplateBase64] = useState<string | null>(null);
   const [templateName, setTemplateName] = useState<string>("");
   const [templateData, setTemplateData] = useState<TemplateParseResponse | null>(null);
-  // buttonNumber -> chosen template R1 voice name
-  const [slotVoices, setSlotVoices] = useState<Record<number, string>>({});
+  // buttonNumber -> chosen template voice name per part
+  const [slotVoices, setSlotVoices] = useState<
+    Record<number, { r1: string; r2: string; l: string }>
+  >({});
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
@@ -181,13 +183,21 @@ export default function Dashboard() {
   const parseTemplateMutation = useParseTemplate();
   const buildTemplateMutation = useBuildTemplate();
 
-  const r1PaletteNames = useMemo(
-    () =>
-      templateData
-        ? templateData.palette.filter((v) => v.part === "R1").map((v) => v.voiceName)
-        : [],
-    [templateData],
-  );
+  const paletteByPart = useMemo(() => {
+    const groups: { R1: string[]; R2: string[]; L: string[] } = {
+      R1: [],
+      R2: [],
+      L: [],
+    };
+    if (templateData) {
+      for (const v of templateData.palette) {
+        if (v.part === "R1" || v.part === "R2" || v.part === "L") {
+          groups[v.part].push(v.voiceName);
+        }
+      }
+    }
+    return groups;
+  }, [templateData]);
 
   useEffect(() => {
     setSavedSetups(loadSetups());
@@ -375,14 +385,28 @@ export default function Dashboard() {
   const applyDefaultSlotVoices = useCallback(
     (data: TemplateParseResponse) => {
       if (!registrationData) return;
-      const r1Names = data.palette
-        .filter((v) => v.part === "R1")
-        .map((v) => v.voiceName);
-      if (r1Names.length === 0) return;
-      const next: Record<number, string> = {};
+      const namesFor = (part: "R1" | "R2" | "L") =>
+        data.palette.filter((v) => v.part === part).map((v) => v.voiceName);
+      const r1Names = namesFor("R1");
+      const r2Names = namesFor("R2");
+      const lNames = namesFor("L");
+
+      const pick = (desired: string | undefined, names: string[]) =>
+        desired && names.length > 0 ? nearestVoice(desired, names) : KEEP_TEMPLATE_VOICE;
+
+      const next: Record<number, { r1: string; r2: string; l: string }> = {};
       for (const btn of registrationData.buttons) {
-        const desired = btn.rightHandVoice?.name ?? "";
-        next[btn.buttonNumber] = nearestVoice(desired, r1Names);
+        next[btn.buttonNumber] = {
+          r1: pick(btn.rightHandVoice?.name, r1Names),
+          r2: pick(
+            btn.rightHandVoice2?.enabled ? btn.rightHandVoice2?.voice?.name : undefined,
+            r2Names,
+          ),
+          l: pick(
+            btn.leftHandVoice?.enabled ? btn.leftHandVoice?.voice?.name : undefined,
+            lNames,
+          ),
+        };
       }
       setSlotVoices(next);
     },
@@ -442,6 +466,8 @@ export default function Dashboard() {
   const handleRealExport = async () => {
     if (!registrationData || !templateBase64 || !templateData) return;
     const slotCount = templateData.registrations.length;
+    const clean = (value?: string) =>
+      value && value !== KEEP_TEMPLATE_VOICE ? value : undefined;
     const assignments = registrationData.buttons
       .map((btn, idx) => ({ btn, idx }))
       .filter(({ idx }) => idx < slotCount)
@@ -450,8 +476,9 @@ export default function Dashboard() {
         return {
           slotIndex: idx,
           name: (btn.sectionName || `Reg ${btn.buttonNumber}`).slice(0, 10),
-          r1VoiceName:
-            chosen && chosen !== KEEP_TEMPLATE_VOICE ? chosen : undefined,
+          r1VoiceName: clean(chosen?.r1),
+          r2VoiceName: clean(chosen?.r2),
+          lVoiceName: clean(chosen?.l),
         };
       });
 
@@ -773,58 +800,104 @@ export default function Dashboard() {
                 {registrationData?.buttons.map((btn, idx) => {
                   const slot = templateData.registrations[idx];
                   if (!slot) return null;
+                  const chosen = slotVoices[btn.buttonNumber] ?? {
+                    r1: KEEP_TEMPLATE_VOICE,
+                    r2: KEEP_TEMPLATE_VOICE,
+                    l: KEEP_TEMPLATE_VOICE,
+                  };
+                  const slotHasPart = (part: "R1" | "R2" | "L") =>
+                    slot.parts.some((p) => p.part === part);
+                  const partRows: {
+                    key: "r1" | "r2" | "l";
+                    part: "R1" | "R2" | "L";
+                    label: string;
+                  }[] = [
+                    { key: "r1", part: "R1", label: "Right 1" },
+                    { key: "r2", part: "R2", label: "Right 2" },
+                    { key: "l", part: "L", label: "Left" },
+                  ];
                   return (
                     <div
                       key={btn.buttonNumber}
-                      className="flex items-center gap-3 p-3 rounded-md border border-border bg-card"
+                      className="p-3 rounded-md border border-border bg-card"
                       data-testid={`row-slot-${btn.buttonNumber}`}
                     >
-                      <Badge variant="outline" className="font-mono shrink-0">
-                        BTN {btn.buttonNumber}
-                      </Badge>
-                      <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-3 mb-3">
+                        <Badge variant="outline" className="font-mono shrink-0">
+                          BTN {btn.buttonNumber}
+                        </Badge>
                         <p className="text-sm font-medium truncate">
                           {btn.sectionName || `Section ${btn.buttonNumber}`}
                         </p>
-                        <p className="text-xs text-muted-foreground font-mono truncate">
-                          wants {btn.rightHandVoice?.name ?? "—"}
-                        </p>
                       </div>
-                      <Select
-                        value={slotVoices[btn.buttonNumber] ?? KEEP_TEMPLATE_VOICE}
-                        onValueChange={(value) =>
-                          setSlotVoices((prev) => ({ ...prev, [btn.buttonNumber]: value }))
-                        }
-                      >
-                        <SelectTrigger
-                          className="w-48 shrink-0 font-mono text-xs"
-                          data-testid={`select-slot-voice-${btn.buttonNumber}`}
-                        >
-                          <SelectValue placeholder="Keep template voice" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem
-                            value={KEEP_TEMPLATE_VOICE}
-                            className="font-mono text-xs"
-                          >
-                            Keep template voice
-                          </SelectItem>
-                          {r1PaletteNames.map((name) => (
-                            <SelectItem key={name} value={name} className="font-mono text-xs">
-                              {name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      <div className="space-y-2">
+                        {partRows.map(({ key, part, label }) => {
+                          const options = paletteByPart[part];
+                          const available = slotHasPart(part) && options.length > 0;
+                          return (
+                            <div key={key} className="flex items-center gap-3">
+                              <span className="w-16 shrink-0 text-xs font-mono text-muted-foreground">
+                                {label}
+                              </span>
+                              <Select
+                                value={chosen[key] ?? KEEP_TEMPLATE_VOICE}
+                                disabled={!available}
+                                onValueChange={(value) =>
+                                  setSlotVoices((prev) => ({
+                                    ...prev,
+                                    [btn.buttonNumber]: {
+                                      ...(prev[btn.buttonNumber] ?? {
+                                        r1: KEEP_TEMPLATE_VOICE,
+                                        r2: KEEP_TEMPLATE_VOICE,
+                                        l: KEEP_TEMPLATE_VOICE,
+                                      }),
+                                      [key]: value,
+                                    },
+                                  }))
+                                }
+                              >
+                                <SelectTrigger
+                                  className="flex-1 font-mono text-xs"
+                                  data-testid={`select-${key}-${btn.buttonNumber}`}
+                                >
+                                  <SelectValue
+                                    placeholder={
+                                      available ? "Keep template voice" : "Not in this slot"
+                                    }
+                                  />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem
+                                    value={KEEP_TEMPLATE_VOICE}
+                                    className="font-mono text-xs"
+                                  >
+                                    Keep template voice
+                                  </SelectItem>
+                                  {options.map((name) => (
+                                    <SelectItem
+                                      key={name}
+                                      value={name}
+                                      className="font-mono text-xs"
+                                    >
+                                      {name}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
                   );
                 })}
               </div>
 
               <p className="text-xs text-muted-foreground">
-                Only the right-hand voice is changed. Left-hand, layers, styles and
-                effects stay exactly as they are in your template. Slots beyond the
-                template's {templateData.registrations.length} are left untouched.
+                Voices (right-hand main, layer and left-hand) are matched to your song
+                automatically. Styles and effects stay exactly as they are in your
+                template. Slots beyond the template's{" "}
+                {templateData.registrations.length} are left untouched.
               </p>
             </div>
           )}

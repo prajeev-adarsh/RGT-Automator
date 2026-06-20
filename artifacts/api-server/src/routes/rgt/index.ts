@@ -70,20 +70,32 @@ router.post("/template/build", (req, res): void => {
     const buf = Buffer.from(parsed.data.templateBase64, "base64");
     const file = parseRgt(buf);
     const palette = extractPalette(file);
-    const r1Voices = new Map(
-      palette.filter((v) => v.part === "R1").map((v) => [v.voiceName, v]),
-    );
+    // One lookup map per part so we only transplant a voice into the part it
+    // was captured from (a left-hand voice block is not valid for the right).
+    const byPart: Record<PartName, Map<string, (typeof palette)[number]>> = {
+      R1: new Map(),
+      R2: new Map(),
+      R3: new Map(),
+      L: new Map(),
+    };
+    for (const v of palette) {
+      byPart[v.part].set(v.voiceName, v);
+    }
+
+    const transplant = (slotIndex: number, part: PartName, name?: string): void => {
+      if (typeof name !== "string" || name.length === 0) return;
+      const voice = byPart[part].get(name);
+      // setPartVoice safely no-ops if the part is absent from this slot.
+      if (voice) setPartVoice(file, slotIndex, part, voice);
+    };
 
     for (const a of parsed.data.assignments) {
       if (typeof a.name === "string" && a.name.length > 0) {
         setRegName(file, a.slotIndex, a.name);
       }
-      if (typeof a.r1VoiceName === "string" && a.r1VoiceName.length > 0) {
-        const voice = r1Voices.get(a.r1VoiceName);
-        if (voice) {
-          setPartVoice(file, a.slotIndex, "R1" as PartName, voice);
-        }
-      }
+      transplant(a.slotIndex, "R1", a.r1VoiceName);
+      transplant(a.slotIndex, "R2", a.r2VoiceName);
+      transplant(a.slotIndex, "L", a.lVoiceName);
     }
 
     const out = serializeRgt(file);

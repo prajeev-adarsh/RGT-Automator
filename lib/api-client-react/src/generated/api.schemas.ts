@@ -169,14 +169,18 @@ export interface TemplateParseResponse {
 }
 
 /**
- * An instruction to rename a slot and set its right hand voice.
+ * An instruction to rename a slot and set its voices per part.
  */
 export interface SlotAssignment {
   /** @minimum 0 */
   slotIndex: number;
   name?: string;
-  /** The palette voice name to transplant into the right hand part. */
+  /** The palette voice name to transplant into the right hand main part. */
   r1VoiceName?: string;
+  /** The palette voice name to transplant into the right hand layer part. */
+  r2VoiceName?: string;
+  /** The palette voice name to transplant into the left hand part. */
+  lVoiceName?: string;
 }
 
 /**

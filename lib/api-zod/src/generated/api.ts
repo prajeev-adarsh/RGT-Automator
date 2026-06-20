@@ -191,8 +191,10 @@ export const BuildTemplateBody = zod.object({
   "assignments": zod.array(zod.object({
   "slotIndex": zod.number().min(buildTemplateBodyAssignmentsItemSlotIndexMin),
   "name": zod.string().optional(),
-  "r1VoiceName": zod.string().optional().describe('The palette voice name to transplant into the right hand part.')
-}).describe('An instruction to rename a slot and set its right hand voice.'))
+  "r1VoiceName": zod.string().optional().describe('The palette voice name to transplant into the right hand main part.'),
+  "r2VoiceName": zod.string().optional().describe('The palette voice name to transplant into the right hand layer part.'),
+  "lVoiceName": zod.string().optional().describe('The palette voice name to transplant into the left hand part.')
+}).describe('An instruction to rename a slot and set its voices per part.'))
 }).describe('A template bank plus per slot assignments used to patch it.')
 
 export const BuildTemplateResponse = zod.object({
