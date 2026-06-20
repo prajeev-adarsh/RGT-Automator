@@ -1,0 +1,225 @@
+{
+  "songTitle": "AWESOME GOD (Worship Forever 2021) Michael W. Smith",
+  "sourceFilename": "AWESOME GOD (Worship Forever 2021) - Michael W. Smith.mp3",
+  "tempoBpm": 144,
+  "musicalKey": "A",
+  "mode": "minor",
+  "durationSec": 292.87,
+  "buttons": [
+    {
+      "buttonNumber": 1,
+      "sectionName": "Chorus",
+      "energy": 25,
+      "brightness": 41,
+      "startSec": 0,
+      "durationSec": 74.07,
+      "style": {
+        "name": "EpicBallad",
+        "category": "Ballad",
+        "msb": 104,
+        "lsb": 0,
+        "pc": 0
+      },
+      "variation": "A",
+      "rightHandVoice": {
+        "name": "Live! Concert Grand",
+        "category": "Piano",
+        "msb": 0,
+        "lsb": 113,
+        "pc": 0
+      },
+      "rightHandVolume": 100,
+      "rightHandOctave": 0,
+      "rightHandVoice2": {
+        "voice": {
+          "name": "Live! Strings",
+          "category": "Strings",
+          "msb": 0,
+          "lsb": 96,
+          "pc": 48
+        },
+        "enabled": false,
+        "volume": 80,
+        "octave": 0
+      },
+      "leftHandVoice": {
+        "voice": {
+          "name": "Warm Pad",
+          "category": "Synth Pad",
+          "msb": 0,
+          "lsb": 104,
+          "pc": 89
+        },
+        "enabled": true,
+        "volume": 75,
+        "octave": -1
+      },
+      "effects": [
+        "Reverb: Concert Hall",
+        "DSP: Soft EQ"
+      ]
+    },
+    {
+      "buttonNumber": 2,
+      "sectionName": "Solo",
+      "energy": 75,
+      "brightness": 39,
+      "startSec": 74.07,
+      "durationSec": 200.76,
+      "style": {
+        "name": "PowerRock",
+        "category": "Rock",
+        "msb": 104,
+        "lsb": 17,
+        "pc": 17
+      },
+      "variation": "C",
+      "rightHandVoice": {
+        "name": "Cool! Overdrive Guitar",
+        "category": "Guitar",
+        "msb": 0,
+        "lsb": 89,
+        "pc": 29
+      },
+      "rightHandVolume": 110,
+      "rightHandOctave": 0,
+      "rightHandVoice2": {
+        "voice": {
+          "name": "Live! Strings",
+          "category": "Strings",
+          "msb": 0,
+          "lsb": 96,
+          "pc": 48
+        },
+        "enabled": true,
+        "volume": 95,
+        "octave": 1
+      },
+      "leftHandVoice": {
+        "voice": {
+          "name": "Jazz Organ",
+          "category": "Organ",
+          "msb": 0,
+          "lsb": 120,
+          "pc": 16
+        },
+        "enabled": false,
+        "volume": 90,
+        "octave": -1
+      },
+      "effects": [
+        "Reverb: Large Hall",
+        "DSP: Compressor",
+        "Harmony: On"
+      ]
+    },
+    {
+      "buttonNumber": 3,
+      "sectionName": "Verse",
+      "energy": 16,
+      "brightness": 86,
+      "startSec": 274.83,
+      "durationSec": 16.86,
+      "style": {
+        "name": "EpicBallad",
+        "category": "Ballad",
+        "msb": 104,
+        "lsb": 0,
+        "pc": 0
+      },
+      "variation": "A",
+      "rightHandVoice": {
+        "name": "Live! Pop Grand",
+        "category": "Piano",
+        "msb": 0,
+        "lsb": 114,
+        "pc": 0
+      },
+      "rightHandVolume": 100,
+      "rightHandOctave": 0,
+      "rightHandVoice2": {
+        "voice": {
+          "name": "Live! Strings",
+          "category": "Strings",
+          "msb": 0,
+          "lsb": 96,
+          "pc": 48
+        },
+        "enabled": false,
+        "volume": 80,
+        "octave": 0
+      },
+      "leftHandVoice": {
+        "voice": {
+          "name": "Warm Pad",
+          "category": "Synth Pad",
+          "msb": 0,
+          "lsb": 104,
+          "pc": 89
+        },
+        "enabled": true,
+        "volume": 75,
+        "octave": -1
+      },
+      "effects": [
+        "Reverb: Concert Hall",
+        "Delay: Tempo Sync",
+        "DSP: Soft EQ"
+      ]
+    },
+    {
+      "buttonNumber": 4,
+      "sectionName": "Intro",
+      "energy": 0,
+      "brightness": 93,
+      "startSec": 291.69,
+      "durationSec": 1.11,
+      "style": {
+        "name": "EpicBallad",
+        "category": "Ballad",
+        "msb": 104,
+        "lsb": 0,
+        "pc": 0
+      },
+      "variation": "A",
+      "rightHandVoice": {
+        "name": "Live! Pop Grand",
+        "category": "Piano",
+        "msb": 0,
+        "lsb": 114,
+        "pc": 0
+      },
+      "rightHandVolume": 100,
+      "rightHandOctave": 0,
+      "rightHandVoice2": {
+        "voice": {
+          "name": "Live! Strings",
+          "category": "Strings",
+          "msb": 0,
+          "lsb": 96,
+          "pc": 48
+        },
+        "enabled": false,
+        "volume": 80,
+        "octave": 0
+      },
+      "leftHandVoice": {
+        "voice": {
+          "name": "Warm Pad",
+          "category": "Synth Pad",
+          "msb": 0,
+          "lsb": 104,
+          "pc": 89
+        },
+        "enabled": true,
+        "volume": 75,
+        "octave": -1
+      },
+      "effects": [
+        "Reverb: Concert Hall",
+        "Delay: Tempo Sync",
+        "DSP: Soft EQ"
+      ]
+    }
+  ]
+}
