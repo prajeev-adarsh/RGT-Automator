@@ -1,6 +1,7 @@
-import React, { useState, useRef, useCallback } from "react";
+import React, { useState, useRef, useCallback, useMemo } from "react";
 import { useProcessAudio, useGetCatalog } from "@workspace/api-client-react";
-import { Upload, Activity, Cpu, Music, RefreshCw, Download, Settings2, ShieldCheck } from "lucide-react";
+import { Upload, Activity, Cpu, Music, RefreshCw, Download, Settings2, ShieldCheck, Plus, X } from "lucide-react";
+import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -79,22 +80,57 @@ export default function Dashboard() {
     }
   };
 
-  const handleVoiceChange = (buttonNumber: number, voiceName: string) => {
-    if (!registrationData || !catalogQuery.data) return;
-
-    const newVoice = catalogQuery.data.voices.find(v => v.name === voiceName);
-    if (!newVoice) return;
-
+  const updateButton = useCallback((buttonNumber: number, updater: (b: ButtonConfig) => ButtonConfig) => {
     setRegistrationData(prev => {
       if (!prev) return prev;
       return {
         ...prev,
-        buttons: prev.buttons.map(b => 
-          b.buttonNumber === buttonNumber ? { ...b, rightHandVoice: newVoice } : b
-        )
+        buttons: prev.buttons.map(b => (b.buttonNumber === buttonNumber ? updater(b) : b)),
       };
     });
+  }, []);
+
+  const handleVoiceChange = (buttonNumber: number, voiceName: string) => {
+    if (!catalogQuery.data) return;
+    const newVoice = catalogQuery.data.voices.find(v => v.name === voiceName);
+    if (!newVoice) return;
+    updateButton(buttonNumber, b => ({ ...b, rightHandVoice: newVoice }));
   };
+
+  const handleStyleChange = (buttonNumber: number, styleName: string) => {
+    if (!catalogQuery.data) return;
+    const newStyle = catalogQuery.data.styles.find(s => s.name === styleName);
+    if (!newStyle) return;
+    updateButton(buttonNumber, b => ({ ...b, style: newStyle }));
+  };
+
+  const handleVariationChange = (buttonNumber: number, variation: string) => {
+    updateButton(buttonNumber, b => ({ ...b, variation }));
+  };
+
+  const handleEffectToggle = (buttonNumber: number, effect: string) => {
+    updateButton(buttonNumber, b => ({
+      ...b,
+      effects: b.effects.includes(effect)
+        ? b.effects.filter(e => e !== effect)
+        : [...b.effects, effect],
+    }));
+  };
+
+  const handleAddEffect = (buttonNumber: number, effect: string) => {
+    const trimmed = effect.trim();
+    if (!trimmed) return;
+    updateButton(buttonNumber, b => (
+      b.effects.includes(trimmed) ? b : { ...b, effects: [...b.effects, trimmed] }
+    ));
+  };
+
+  const effectsPool = useMemo(() => {
+    if (!registrationData) return [] as string[];
+    const set = new Set<string>();
+    registrationData.buttons.forEach(b => b.effects.forEach(e => set.add(e)));
+    return Array.from(set).sort();
+  }, [registrationData]);
 
   const handleExport = () => {
     if (!registrationData) return;
@@ -207,7 +243,12 @@ export default function Dashboard() {
                   key={btn.buttonNumber} 
                   config={btn} 
                   catalog={catalogQuery.data} 
+                  effectsPool={effectsPool}
                   onVoiceChange={handleVoiceChange}
+                  onStyleChange={handleStyleChange}
+                  onVariationChange={handleVariationChange}
+                  onEffectToggle={handleEffectToggle}
+                  onAddEffect={handleAddEffect}
                   delayMs={idx * 150}
                 />
               ))}
@@ -219,18 +260,37 @@ export default function Dashboard() {
   );
 }
 
+const VARIATIONS = ["A", "B", "C", "D"];
+
 // Subcomponent for the cards
 function RegistrationCard({ 
   config, 
   catalog, 
+  effectsPool,
   onVoiceChange,
+  onStyleChange,
+  onVariationChange,
+  onEffectToggle,
+  onAddEffect,
   delayMs
 }: { 
   config: ButtonConfig; 
   catalog?: { voices: CatalogEntry[], styles: CatalogEntry[] }; 
+  effectsPool: string[];
   onVoiceChange: (btn: number, voice: string) => void;
+  onStyleChange: (btn: number, style: string) => void;
+  onVariationChange: (btn: number, variation: string) => void;
+  onEffectToggle: (btn: number, effect: string) => void;
+  onAddEffect: (btn: number, effect: string) => void;
   delayMs: number;
 }) {
+  const [newEffect, setNewEffect] = useState("");
+
+  const submitNewEffect = () => {
+    onAddEffect(config.buttonNumber, newEffect);
+    setNewEffect("");
+  };
+
   return (
     <Card 
       className="synth-panel border-border relative overflow-hidden group hover:border-primary/50 transition-colors animate-in fade-in zoom-in-95 fill-mode-both"
@@ -253,15 +313,45 @@ function RegistrationCard({
       </CardHeader>
       <CardContent className="space-y-6 relative z-10">
         
-        {/* Style Info */}
-        <div className="space-y-1.5 p-3 rounded bg-black/40 border border-white/5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-mono text-muted-foreground">STYLE</span>
-            <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20 font-mono text-[10px]">
-              VAR {config.variation}
-            </Badge>
+        {/* Style + Variation */}
+        <div className="space-y-2 p-3 rounded bg-black/40 border border-white/5">
+          <span className="text-xs font-mono text-muted-foreground">STYLE</span>
+          <Select 
+            value={config.style.name} 
+            onValueChange={(val) => onStyleChange(config.buttonNumber, val)}
+          >
+            <SelectTrigger className="w-full bg-black/40 border-white/10 font-medium font-mono text-sm h-9 focus:ring-primary" data-testid={`select-style-${config.buttonNumber}`}>
+              <SelectValue placeholder="Select Style" />
+            </SelectTrigger>
+            <SelectContent className="max-h-[300px]">
+              {catalog?.styles.map(style => (
+                <SelectItem key={style.name} value={style.name} className="font-mono text-sm">
+                  {style.name} <span className="text-muted-foreground ml-2 text-xs">({style.category})</span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <div className="flex items-center justify-between pt-1">
+            <span className="text-xs font-mono text-muted-foreground">VARIATION</span>
+            <div className="flex gap-1" role="group" aria-label="Style variation">
+              {VARIATIONS.map(v => (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => onVariationChange(config.buttonNumber, v)}
+                  aria-pressed={config.variation === v}
+                  data-testid={`variation-${config.buttonNumber}-${v}`}
+                  className={`w-7 h-7 rounded text-xs font-mono font-bold border transition-colors ${
+                    config.variation === v
+                      ? "bg-primary/20 text-primary border-primary/40"
+                      : "bg-black/40 text-muted-foreground border-white/10 hover:border-primary/30"
+                  }`}
+                >
+                  {v}
+                </button>
+              ))}
+            </div>
           </div>
-          <p className="font-medium text-sm truncate" title={config.style.name}>{config.style.name}</p>
         </div>
 
         {/* Voice Select */}
@@ -289,12 +379,70 @@ function RegistrationCard({
           <span className="text-xs font-mono text-muted-foreground flex items-center gap-1">
             <Cpu className="w-3 h-3" /> ACTIVE DSP
           </span>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-1.5" data-testid={`effects-${config.buttonNumber}`}>
+            {config.effects.length === 0 && (
+              <span className="text-xs font-mono text-muted-foreground/60 italic">No effects active</span>
+            )}
             {config.effects.map(fx => (
-              <Badge key={fx} variant="secondary" className="bg-secondary/80 text-xs font-mono px-1.5 py-0 rounded-sm">
+              <Badge key={fx} variant="secondary" className="bg-secondary/80 text-xs font-mono px-1.5 py-0.5 rounded-sm flex items-center gap-1">
                 {fx}
+                <button
+                  type="button"
+                  onClick={() => onEffectToggle(config.buttonNumber, fx)}
+                  aria-label={`Remove ${fx}`}
+                  data-testid={`effect-remove-${config.buttonNumber}-${fx}`}
+                  className="hover:text-destructive transition-colors"
+                >
+                  <X className="w-3 h-3" />
+                </button>
               </Badge>
             ))}
+          </div>
+
+          {/* Toggle from pool of available effects */}
+          {effectsPool.filter(fx => !config.effects.includes(fx)).length > 0 && (
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              {effectsPool.filter(fx => !config.effects.includes(fx)).map(fx => (
+                <button
+                  key={fx}
+                  type="button"
+                  onClick={() => onEffectToggle(config.buttonNumber, fx)}
+                  data-testid={`effect-add-${config.buttonNumber}-${fx}`}
+                  className="text-[10px] font-mono px-1.5 py-0.5 rounded-sm border border-dashed border-white/10 text-muted-foreground/70 hover:text-foreground hover:border-primary/40 transition-colors flex items-center gap-1"
+                >
+                  <Plus className="w-2.5 h-2.5" /> {fx}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Add a custom effect */}
+          <div className="flex items-center gap-1.5 pt-1">
+            <Input
+              value={newEffect}
+              onChange={(e) => setNewEffect(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  submitNewEffect();
+                }
+              }}
+              placeholder="Add custom effect..."
+              data-testid={`effect-input-${config.buttonNumber}`}
+              className="h-8 bg-black/40 border-white/10 font-mono text-xs"
+            />
+            <Button
+              type="button"
+              size="icon"
+              variant="outline"
+              onClick={submitNewEffect}
+              disabled={!newEffect.trim()}
+              aria-label="Add effect"
+              data-testid={`effect-add-custom-${config.buttonNumber}`}
+              className="h-8 w-8 shrink-0"
+            >
+              <Plus className="w-4 h-4" />
+            </Button>
           </div>
         </div>
 
