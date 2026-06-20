@@ -6,8 +6,10 @@ import {
   useBuildTemplate,
 } from "@workspace/api-client-react";
 import type { TemplateParseResponse } from "@workspace/api-client-react";
-import { Upload, Activity, Cpu, Music, RefreshCw, Download, Settings2, ShieldCheck, Plus, X, Save, FolderOpen, Trash2, FileUp, Piano } from "lucide-react";
+import { Upload, Activity, Cpu, Music, RefreshCw, Download, Settings2, ShieldCheck, Plus, X, Save, FolderOpen, Trash2, FileUp, Piano, Square, Loader2, Volume2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { VoicePicker } from "@/components/VoicePicker";
+import { previewLayers, stopPreview, subscribeStop } from "@/lib/voicePreview";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
@@ -171,6 +173,8 @@ export default function Dashboard() {
   const [slotVoices, setSlotVoices] = useState<
     Record<number, { r1: string; r2: string; l: string }>
   >({});
+  const [finalPlaying, setFinalPlaying] = useState<number | null>(null);
+  const [finalLoading, setFinalLoading] = useState<number | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
@@ -202,6 +206,9 @@ export default function Dashboard() {
   useEffect(() => {
     setSavedSetups(loadSetups());
   }, []);
+
+  // Clear the "final mix" play indicator when any other preview takes over.
+  useEffect(() => subscribeStop(() => setFinalPlaying(null)), []);
 
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
@@ -456,6 +463,9 @@ export default function Dashboard() {
   }, [registrationData]);
 
   const clearTemplate = () => {
+    stopPreview();
+    setFinalPlaying(null);
+    setFinalLoading(null);
     setTemplateBase64(null);
     setTemplateName("");
     setTemplateData(null);
@@ -736,7 +746,14 @@ export default function Dashboard() {
 
       <Dialog
         open={isExportDialogOpen}
-        onOpenChange={(open) => setIsExportDialogOpen(open)}
+        onOpenChange={(open) => {
+          if (!open) {
+            stopPreview();
+            setFinalPlaying(null);
+            setFinalLoading(null);
+          }
+          setIsExportDialogOpen(open);
+        }}
       >
         <DialogContent className="max-w-2xl" data-testid="dialog-export-keyboard">
           <DialogHeader>
@@ -834,15 +851,32 @@ export default function Dashboard() {
                         {partRows.map(({ key, part, label }) => {
                           const options = paletteByPart[part];
                           const available = slotHasPart(part) && options.length > 0;
+                          const octave =
+                            key === "r2"
+                              ? btn.rightHandVoice2.octave
+                              : key === "l"
+                                ? btn.leftHandVoice.octave
+                                : 0;
+                          const volume =
+                            key === "r2"
+                              ? btn.rightHandVoice2.volume
+                              : key === "l"
+                                ? btn.leftHandVoice.volume
+                                : 100;
                           return (
                             <div key={key} className="flex items-center gap-3">
                               <span className="w-16 shrink-0 text-xs font-mono text-muted-foreground">
                                 {label}
                               </span>
-                              <Select
+                              <VoicePicker
                                 value={chosen[key] ?? KEEP_TEMPLATE_VOICE}
+                                keepValue={KEEP_TEMPLATE_VOICE}
+                                options={options}
                                 disabled={!available}
-                                onValueChange={(value) =>
+                                octave={octave}
+                                volume={volume}
+                                testId={`select-${key}-${btn.buttonNumber}`}
+                                onChange={(value) =>
                                   setSlotVoices((prev) => ({
                                     ...prev,
                                     [btn.buttonNumber]: {
@@ -855,38 +889,76 @@ export default function Dashboard() {
                                     },
                                   }))
                                 }
-                              >
-                                <SelectTrigger
-                                  className="flex-1 font-mono text-xs"
-                                  data-testid={`select-${key}-${btn.buttonNumber}`}
-                                >
-                                  <SelectValue
-                                    placeholder={
-                                      available ? "Keep template voice" : "Not in this slot"
-                                    }
-                                  />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem
-                                    value={KEEP_TEMPLATE_VOICE}
-                                    className="font-mono text-xs"
-                                  >
-                                    Keep template voice
-                                  </SelectItem>
-                                  {options.map((name) => (
-                                    <SelectItem
-                                      key={name}
-                                      value={name}
-                                      className="font-mono text-xs"
-                                    >
-                                      {name}
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
+                              />
                             </div>
                           );
                         })}
+                      </div>
+
+                      <div className="mt-3 flex justify-end">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          className="font-mono text-xs"
+                          data-testid={`button-final-${btn.buttonNumber}`}
+                          disabled={finalLoading === btn.buttonNumber}
+                          onClick={async () => {
+                            if (finalPlaying === btn.buttonNumber) {
+                              stopPreview();
+                              setFinalPlaying(null);
+                              return;
+                            }
+                            const layers = partRows
+                              .filter(({ part }) => slotHasPart(part))
+                              .map(({ key, part }) => {
+                                const sel = chosen[key];
+                                const tmpl = slot.parts.find(
+                                  (p) => p.part === part,
+                                )?.voiceName;
+                                const voiceName =
+                                  sel && sel !== KEEP_TEMPLATE_VOICE ? sel : tmpl;
+                                if (!voiceName) return null;
+                                const oct =
+                                  key === "r2"
+                                    ? btn.rightHandVoice2.octave
+                                    : key === "l"
+                                      ? btn.leftHandVoice.octave
+                                      : 0;
+                                const vol =
+                                  key === "r2"
+                                    ? btn.rightHandVoice2.volume
+                                    : key === "l"
+                                      ? btn.leftHandVoice.volume
+                                      : 100;
+                                return { voiceName, octave: oct, volume: vol };
+                              })
+                              .filter(
+                                (l): l is { voiceName: string; octave: number; volume: number } =>
+                                  l !== null,
+                              );
+                            if (layers.length === 0) return;
+                            setFinalLoading(btn.buttonNumber);
+                            try {
+                              const played = await previewLayers(layers);
+                              if (played) setFinalPlaying(btn.buttonNumber);
+                            } catch {
+                              setFinalPlaying(null);
+                            } finally {
+                              setFinalLoading(null);
+                            }
+                          }}
+                        >
+                          {finalLoading === btn.buttonNumber ? (
+                            <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                          ) : finalPlaying === btn.buttonNumber ? (
+                            <Square className="w-3.5 h-3.5 mr-1.5 fill-current" />
+                          ) : (
+                            <Volume2 className="w-3.5 h-3.5 mr-1.5" />
+                          )}
+                          {finalPlaying === btn.buttonNumber
+                            ? "Stop"
+                            : "Listen final mix"}
+                        </Button>
                       </div>
                     </div>
                   );

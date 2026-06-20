@@ -1,3 +1,4 @@
 - [RGT schema compatibility](rgt-schema-compat.md) — new registration/button fields must stay optional or old localStorage setups fail validation and vanish.
 - [Orval codegen gotchas](orval-codegen.md) — `: ` in unquoted openapi.yaml descriptions breaks codegen with a misleading loader error; failed runs wipe generated files (clean:true).
 - [Frontend API type imports](api-types-frontend.md) — React imports generated TYPES from @workspace/api-client-react; api-zod is backend-only (validators), not a web dep.
+- [Voice preview is GM approximation](voice-preview.md) — in-browser previews use smplr General MIDI by inferred category, NOT real Yamaha SX900 samples; cannot reproduce exact voices.
