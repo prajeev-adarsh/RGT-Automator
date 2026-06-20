@@ -26,12 +26,14 @@ A web tool for live keyboardists on Yamaha arranger workstations (PSR-SX, Genos)
 - API contract (source of truth): `lib/api-spec/openapi.yaml` — run codegen after any change.
 - Backend routes: `artifacts/api-server/src/routes/rgt/index.ts` (`GET /api/catalog`, `POST /api/process`).
 - Mapping logic: `artifacts/api-server/src/lib/rgt.ts`.
-- Static data: `artifacts/api-server/src/data/yamaha_catalog.json` (voices + styles), `mock_song.json` (fixed Intro/Verse/Chorus/Solo structure).
+- Audio analysis (browser-side DSP): `artifacts/rgt-automator/src/lib/audioAnalysis.ts`.
+- Static data: `artifacts/api-server/src/data/yamaha_catalog.json` (voices + styles).
 
 ## Architecture decisions
 
-- Audio "analysis" is mocked: `/process` ignores file contents and always returns the same 4-section structure (Intro/Verse/Chorus/Solo) mapped via fixed rules in `rgt.ts`. The song title is derived from the uploaded filename.
-- Upload sends only the filename as JSON (no multipart) since analysis is mocked — keeps the OpenAPI/orval client simple.
+- Audio analysis is real and runs in the browser via the Web Audio API (`audioAnalysis.ts`): it decodes the uploaded file and measures tempo (spectral-flux autocorrelation), key/mode (chroma + Krumhansl-Schmuckler profiles), and a 4-section structure (DP segmentation minimizing energy SSE) with per-section energy/brightness/dynamics normalized 0–100. Always emits exactly 4 sections.
+- The backend (`rgt.ts`) maps those measured features → Yamaha styles/voices/effects/variations, so different songs produce different registrations. Section role labels (Intro/Verse/Chorus/Solo) are heuristic, assigned by each section's energy rank — not true semantic detection.
+- `/process` takes the full `AudioAnalysis` JSON (computed client-side); no audio bytes are uploaded to the server.
 - `.rgt` export is structured JSON (built client-side from current card state) with the filename forced to `song_data.rgt` — not a real Yamaha binary.
 - No database/persistence; all editable state lives in browser session.
 

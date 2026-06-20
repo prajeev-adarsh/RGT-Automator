@@ -10,5 +10,9 @@ import type { ButtonConfig } from './buttonConfig';
 export interface RegistrationResult {
   songTitle: string;
   sourceFilename: string;
+  tempoBpm?: number;
+  musicalKey?: string;
+  mode?: string;
+  durationSec?: number;
   buttons: ButtonConfig[];
 }

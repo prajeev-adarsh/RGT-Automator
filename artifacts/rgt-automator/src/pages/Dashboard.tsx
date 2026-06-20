@@ -31,6 +31,7 @@ import {
   isRegistrationResult,
   type SavedSetup,
 } from "@/lib/savedSetups";
+import { analyzeAudioFile } from "@/lib/audioAnalysis";
 
 // Local types reflecting the prompt
 export interface CatalogEntry {
@@ -50,6 +51,9 @@ export interface ButtonConfig {
   buttonNumber: number;
   sectionName: string;
   energy: number;
+  brightness?: number;
+  startSec?: number;
+  durationSec?: number;
   style: CatalogEntry;
   variation: string;
   rightHandVoice: CatalogEntry;
@@ -61,6 +65,10 @@ export interface ButtonConfig {
 export interface RegistrationResult {
   songTitle: string;
   sourceFilename: string;
+  tempoBpm?: number;
+  musicalKey?: string;
+  mode?: string;
+  durationSec?: number;
   buttons: ButtonConfig[];
 }
 
@@ -68,6 +76,7 @@ export default function Dashboard() {
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [registrationData, setRegistrationData] = useState<RegistrationResult | null>(null);
+  const [isDecoding, setIsDecoding] = useState(false);
 
   const [savedSetups, setSavedSetups] = useState<SavedSetup[]>([]);
   const [isSaveDialogOpen, setIsSaveDialogOpen] = useState(false);
@@ -94,20 +103,41 @@ export default function Dashboard() {
     setIsDragging(false);
   };
 
-  const processFile = useCallback((file: File) => {
+  const processFile = useCallback(async (file: File) => {
     setUploadedFile(file);
+    setRegistrationData(null);
+    setIsDecoding(true);
+    let analysis;
+    try {
+      analysis = await analyzeAudioFile(file);
+    } catch {
+      setIsDecoding(false);
+      setUploadedFile(null);
+      toast({
+        variant: "destructive",
+        title: "Could not analyze audio",
+        description: "That file couldn't be decoded. Try a standard MP3, WAV, or M4A file.",
+      });
+      return;
+    }
+    setIsDecoding(false);
     processAudioMutation.mutate(
-      { data: { filename: file.name } },
+      { data: analysis },
       {
         onSuccess: (data) => {
-          // Add a slight delay for dramatic effect of "analyzing"
-          setTimeout(() => {
-            setRegistrationData(data as RegistrationResult);
-          }, 1500);
+          setRegistrationData(data as RegistrationResult);
+        },
+        onError: () => {
+          setUploadedFile(null);
+          toast({
+            variant: "destructive",
+            title: "Mapping failed",
+            description: "The analysis couldn't be mapped to a registration. Please try again.",
+          });
         },
       }
     );
-  }, [processAudioMutation]);
+  }, [processAudioMutation, toast]);
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
@@ -291,7 +321,7 @@ export default function Dashboard() {
     reader.readAsText(file);
   };
 
-  const isAnalyzing = processAudioMutation.isPending || (processAudioMutation.isSuccess && !registrationData);
+  const isAnalyzing = isDecoding || processAudioMutation.isPending || (processAudioMutation.isSuccess && !registrationData && !processAudioMutation.isError);
 
   return (
     <div className="min-h-[100dvh] w-full p-4 md:p-8 flex flex-col items-center">
@@ -480,12 +510,42 @@ export default function Dashboard() {
 
         {registrationData && (
           <div className="animate-in fade-in slide-in-from-bottom-8 duration-700 w-full" data-testid="dashboard-results">
-            <div className="mb-8 flex items-center gap-4 bg-secondary/50 p-4 rounded-lg border border-border">
-              <ShieldCheck className="text-accent w-6 h-6" />
-              <div>
+            <div className="mb-8 flex flex-wrap items-center gap-4 bg-secondary/50 p-4 rounded-lg border border-border">
+              <ShieldCheck className="text-accent w-6 h-6 shrink-0" />
+              <div className="mr-auto">
                 <p className="text-sm text-muted-foreground font-mono">TARGET SONG</p>
                 <p className="font-bold text-lg">{registrationData.songTitle}</p>
               </div>
+              {(registrationData.tempoBpm ||
+                registrationData.musicalKey ||
+                registrationData.durationSec) && (
+                <div className="flex flex-wrap items-center gap-x-6 gap-y-2 font-mono text-sm">
+                  {registrationData.tempoBpm ? (
+                    <div>
+                      <span className="text-muted-foreground">TEMPO </span>
+                      <span className="font-bold text-primary">{registrationData.tempoBpm} BPM</span>
+                    </div>
+                  ) : null}
+                  {registrationData.musicalKey ? (
+                    <div>
+                      <span className="text-muted-foreground">KEY </span>
+                      <span className="font-bold text-primary">
+                        {registrationData.musicalKey}
+                        {registrationData.mode ? ` ${registrationData.mode}` : ""}
+                      </span>
+                    </div>
+                  ) : null}
+                  {registrationData.durationSec ? (
+                    <div>
+                      <span className="text-muted-foreground">LENGTH </span>
+                      <span className="font-bold text-primary">
+                        {Math.floor(registrationData.durationSec / 60)}:
+                        {String(Math.round(registrationData.durationSec % 60)).padStart(2, "0")}
+                      </span>
+                    </div>
+                  ) : null}
+                </div>
+              )}
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">

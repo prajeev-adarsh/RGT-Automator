@@ -21,7 +21,7 @@ router.post("/process", (req, res): void => {
     return;
   }
 
-  const result = buildRegistration(parsed.data.filename);
+  const result = buildRegistration(parsed.data);
   res.json(ProcessAudioResponse.parse(result));
 });
 

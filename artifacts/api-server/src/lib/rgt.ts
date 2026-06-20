@@ -20,19 +20,7 @@ export interface Catalog {
   styles: CatalogEntry[];
 }
 
-interface MockSection {
-  buttonNumber: number;
-  name: string;
-  energy: number;
-}
-
-interface MockSong {
-  songTitle: string;
-  sections: MockSection[];
-}
-
 let catalogCache: Catalog | null = null;
-let mockSongCache: MockSong | null = null;
 
 export function getCatalog(): Catalog {
   if (!catalogCache) {
@@ -40,14 +28,6 @@ export function getCatalog(): Catalog {
     catalogCache = JSON.parse(raw) as Catalog;
   }
   return catalogCache;
-}
-
-function getMockSong(): MockSong {
-  if (!mockSongCache) {
-    const raw = readFileSync(path.join(dataDir, "mock_song.json"), "utf-8");
-    mockSongCache = JSON.parse(raw) as MockSong;
-  }
-  return mockSongCache;
 }
 
 function findVoice(catalog: Catalog, name: string): CatalogEntry {
@@ -66,63 +46,28 @@ function findStyle(catalog: Catalog, name: string): CatalogEntry {
   return match;
 }
 
-interface VoiceLayerRule {
-  voiceName: string;
-  enabled: boolean;
+// ---------------------------------------------------------------------------
+// Input: real measured features extracted from the uploaded audio (client-side
+// via the Web Audio API). The backend's job is the musical translation —
+// turning measured energy/brightness/tempo/key into concrete Yamaha settings.
+// ---------------------------------------------------------------------------
+
+export interface AnalyzedSection {
+  startSec: number;
+  durationSec: number;
+  energy: number; // 0-100
+  brightness: number; // 0-100
+  dynamics: number; // 0-100
 }
 
-interface MappingRule {
-  section: string;
-  styleName: string;
-  variation: "A" | "B" | "C" | "D";
-  voiceName: string;
-  rightHandVoice2: VoiceLayerRule;
-  leftHandVoice: VoiceLayerRule;
-  effects: string[];
+export interface AudioAnalysis {
+  filename: string;
+  durationSec: number;
+  tempoBpm: number;
+  musicalKey: string;
+  mode: string;
+  sections: AnalyzedSection[];
 }
-
-// Translates each detected song section into a Yamaha Registration button config.
-// Variation A-D escalates with section energy; voice/style/DSP are chosen to suit
-// the musical role of the section. Right 1 is always on; Right 2 and Left are
-// optional layers with sensible default voices the performer can toggle.
-const MAPPING_RULES: Record<string, MappingRule> = {
-  Intro: {
-    section: "Intro",
-    styleName: "EpicBallad",
-    variation: "A",
-    voiceName: "Live! Concert Grand",
-    rightHandVoice2: { voiceName: "Concert Strings", enabled: false },
-    leftHandVoice: { voiceName: "Warm Pad", enabled: true },
-    effects: ["Reverb: Concert Hall", "DSP: Soft EQ"],
-  },
-  Verse: {
-    section: "Verse",
-    styleName: "Cool8Beat",
-    variation: "B",
-    voiceName: "Stage E.Piano",
-    rightHandVoice2: { voiceName: "Warm Pad", enabled: false },
-    leftHandVoice: { voiceName: "Jazz Organ", enabled: false },
-    effects: ["Chorus: Symphonic", "Reverb: Room"],
-  },
-  Chorus: {
-    section: "Chorus",
-    styleName: "PowerRock",
-    variation: "C",
-    voiceName: "Power Brass",
-    rightHandVoice2: { voiceName: "Live! Strings", enabled: true },
-    leftHandVoice: { voiceName: "Gospel Organ", enabled: false },
-    effects: ["DSP: Compressor", "Reverb: Large Hall", "Harmony: On"],
-  },
-  Solo: {
-    section: "Solo",
-    styleName: "BigBandFast",
-    variation: "D",
-    voiceName: "Cool! Distortion Lead",
-    rightHandVoice2: { voiceName: "Sweep Pad", enabled: false },
-    leftHandVoice: { voiceName: "Cool! Rotor Organ", enabled: false },
-    effects: ["DSP: Amp Simulator", "Delay: Tempo Sync", "Reverb: Plate"],
-  },
-};
 
 export interface VoiceLayer {
   voice: CatalogEntry;
@@ -133,6 +78,9 @@ export interface ButtonConfig {
   buttonNumber: number;
   sectionName: string;
   energy: number;
+  brightness: number;
+  startSec: number;
+  durationSec: number;
   style: CatalogEntry;
   variation: string;
   rightHandVoice: CatalogEntry;
@@ -144,49 +92,191 @@ export interface ButtonConfig {
 export interface RegistrationResult {
   songTitle: string;
   sourceFilename: string;
+  tempoBpm: number;
+  musicalKey: string;
+  mode: string;
+  durationSec: number;
   buttons: ButtonConfig[];
+}
+
+type EnergyClass = "low" | "mid" | "high" | "peak";
+
+function energyClass(energy: number): EnergyClass {
+  if (energy < 28) return "low";
+  if (energy < 52) return "mid";
+  if (energy < 76) return "high";
+  return "peak";
+}
+
+// Section roles are inferred from each section's energy *rank* within the song,
+// not from its absolute value — so a quiet song and a loud song are both
+// described relative to their own dynamics.
+function sectionNames(energies: number[]): string[] {
+  const order = energies
+    .map((energy, index) => ({ energy, index }))
+    .sort((a, b) => a.energy - b.energy);
+
+  const names = new Array<string>(energies.length);
+
+  if (energies.length === 4) {
+    const labels = ["Intro", "Verse", "Chorus", "Solo"];
+    order.forEach((item, rank) => {
+      names[item.index] = labels[rank];
+    });
+    return names;
+  }
+
+  // Fallback for any other section count: name by absolute energy class.
+  const classLabel: Record<EnergyClass, string> = {
+    low: "Intro",
+    mid: "Verse",
+    high: "Chorus",
+    peak: "Solo",
+  };
+  energies.forEach((energy, index) => {
+    names[index] = classLabel[energyClass(energy)];
+  });
+  return names;
+}
+
+function styleFor(cls: EnergyClass, tempo: number): string {
+  // A slow tempo pulls non-peak sections toward a ballad feel regardless of
+  // their energy class.
+  if (tempo < 75 && cls !== "peak") {
+    return cls === "low" ? "EpicBallad" : "PianoBallad";
+  }
+  switch (cls) {
+    case "low":
+      return "EpicBallad";
+    case "mid":
+      return tempo > 120 ? "PartyPop" : "Cool8Beat";
+    case "high":
+      return "PowerRock";
+    case "peak":
+      return tempo > 150 ? "BigBandFast" : "PowerRock";
+  }
+}
+
+function variationFor(cls: EnergyClass): "A" | "B" | "C" | "D" {
+  switch (cls) {
+    case "low":
+      return "A";
+    case "mid":
+      return "B";
+    case "high":
+      return "C";
+    case "peak":
+      return "D";
+  }
+}
+
+function rightHandVoiceFor(cls: EnergyClass, brightness: number): string {
+  switch (cls) {
+    case "peak":
+      return "Cool! Distortion Lead";
+    case "high":
+      return brightness > 55 ? "Power Brass" : "Cool! Overdrive Guitar";
+    case "mid":
+      return brightness > 55 ? "Stage E.Piano" : "Suitcase E.Piano";
+    case "low":
+      return brightness > 55 ? "Live! Pop Grand" : "Live! Concert Grand";
+  }
+}
+
+function effectsFor(
+  cls: EnergyClass,
+  brightness: number,
+  mode: string,
+  tempo: number,
+): string[] {
+  const effects: string[] = [];
+
+  const reverb: Record<EnergyClass, string> = {
+    low: "Reverb: Concert Hall",
+    mid: "Reverb: Room",
+    high: "Reverb: Large Hall",
+    peak: "Reverb: Plate",
+  };
+  effects.push(reverb[cls]);
+
+  if (cls === "high" || cls === "peak") {
+    effects.push("DSP: Compressor");
+  }
+  if (cls === "peak") {
+    effects.push("DSP: Amp Simulator");
+  }
+  if (brightness > 65) {
+    effects.push("Delay: Tempo Sync");
+  }
+  if (cls === "high") {
+    effects.push("Harmony: On");
+  }
+  if (mode === "minor" && (cls === "low" || cls === "mid")) {
+    effects.push("DSP: Soft EQ");
+  }
+  if (tempo >= 150 && (cls === "high" || cls === "peak")) {
+    effects.push("DSP: Overdrive");
+  }
+
+  return effects;
+}
+
+function rightLayerFor(catalog: Catalog, cls: EnergyClass): VoiceLayer {
+  const enabled = cls === "high" || cls === "peak";
+  const voiceName = cls === "peak" ? "Sweep Pad" : "Live! Strings";
+  return { voice: findVoice(catalog, voiceName), enabled };
+}
+
+function leftLayerFor(catalog: Catalog, cls: EnergyClass): VoiceLayer {
+  const enabled = cls === "low" || cls === "mid";
+  const voiceName = cls === "low" ? "Warm Pad" : "Jazz Organ";
+  return { voice: findVoice(catalog, voiceName), enabled };
 }
 
 function deriveSongTitle(filename: string): string {
   const base = filename.replace(/\.[^./\\]+$/, "");
   const cleaned = base.replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
   if (!cleaned) {
-    return getMockSong().songTitle;
+    return "Untitled Performance";
   }
   return cleaned.replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-export function buildRegistration(filename: string): RegistrationResult {
+export function buildRegistration(analysis: AudioAnalysis): RegistrationResult {
   const catalog = getCatalog();
-  const song = getMockSong();
+  const tempo = Math.round(analysis.tempoBpm);
+  const mode = analysis.mode;
 
-  const buttons: ButtonConfig[] = song.sections.map((section) => {
-    const rule = MAPPING_RULES[section.name];
-    if (!rule) {
-      throw new Error(`No mapping rule for section: ${section.name}`);
-    }
+  const names = sectionNames(analysis.sections.map((s) => s.energy));
+
+  const buttons: ButtonConfig[] = analysis.sections.map((section, index) => {
+    const cls = energyClass(section.energy);
     return {
-      buttonNumber: section.buttonNumber,
-      sectionName: section.name,
-      energy: section.energy,
-      style: findStyle(catalog, rule.styleName),
-      variation: rule.variation,
-      rightHandVoice: findVoice(catalog, rule.voiceName),
-      rightHandVoice2: {
-        voice: findVoice(catalog, rule.rightHandVoice2.voiceName),
-        enabled: rule.rightHandVoice2.enabled,
-      },
-      leftHandVoice: {
-        voice: findVoice(catalog, rule.leftHandVoice.voiceName),
-        enabled: rule.leftHandVoice.enabled,
-      },
-      effects: rule.effects,
+      buttonNumber: index + 1,
+      sectionName: names[index],
+      energy: Math.round(section.energy),
+      brightness: Math.round(section.brightness),
+      startSec: section.startSec,
+      durationSec: section.durationSec,
+      style: findStyle(catalog, styleFor(cls, tempo)),
+      variation: variationFor(cls),
+      rightHandVoice: findVoice(
+        catalog,
+        rightHandVoiceFor(cls, section.brightness),
+      ),
+      rightHandVoice2: rightLayerFor(catalog, cls),
+      leftHandVoice: leftLayerFor(catalog, cls),
+      effects: effectsFor(cls, section.brightness, mode, tempo),
     };
   });
 
   return {
-    songTitle: deriveSongTitle(filename),
-    sourceFilename: filename,
+    songTitle: deriveSongTitle(analysis.filename),
+    sourceFilename: analysis.filename,
+    tempoBpm: tempo,
+    musicalKey: analysis.musicalKey,
+    mode,
+    durationSec: analysis.durationSec,
     buttons,
   };
 }

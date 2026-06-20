@@ -43,17 +43,17 @@ paths:
     post:
       operationId: processAudio
       tags: [rgt]
-      summary: Process an uploaded audio file
+      summary: Map analyzed audio to a registration
       description: >
-        "Analyzes" an uploaded audio file (mocked) and returns the derived
-        4-button Yamaha Registration configuration mapped from the song's
-        structure.
+        Accepts real musical features measured from the uploaded audio (tempo,
+        key, and per-section energy/brightness/dynamics) and maps them to a
+        4-button Yamaha Registration configuration.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AudioInput"
+              $ref: "#/components/schemas/AudioAnalysis"
       responses:
         "200":
           description: The derived registration configuration
@@ -140,6 +140,12 @@ components:
           type: string
         energy:
           type: integer
+        brightness:
+          type: integer
+        startSec:
+          type: number
+        durationSec:
+          type: number
         style:
           $ref: "#/components/schemas/CatalogEntry"
         variation:
@@ -164,15 +170,56 @@ components:
         - rightHandVoice2
         - leftHandVoice
         - effects
-    AudioInput:
+    SectionAnalysis:
       type: object
-      description: Metadata about the uploaded audio file to be processed.
+      description: >
+        Measured features for one detected structural section of the song.
+        Values are normalized 0-100 unless noted.
+      properties:
+        startSec:
+          type: number
+        durationSec:
+          type: number
+        energy:
+          type: integer
+        brightness:
+          type: integer
+        dynamics:
+          type: integer
+      required:
+        - startSec
+        - durationSec
+        - energy
+        - brightness
+        - dynamics
+    AudioAnalysis:
+      type: object
+      description: >
+        Real musical features extracted from the uploaded audio (decoded and
+        analyzed client-side via the Web Audio API).
       properties:
         filename:
           type: string
           minLength: 1
+        durationSec:
+          type: number
+        tempoBpm:
+          type: number
+        musicalKey:
+          type: string
+        mode:
+          type: string
+        sections:
+          type: array
+          items:
+            $ref: "#/components/schemas/SectionAnalysis"
       required:
         - filename
+        - durationSec
+        - tempoBpm
+        - musicalKey
+        - mode
+        - sections
     RegistrationResult:
       type: object
       properties:
@@ -180,6 +227,14 @@ components:
           type: string
         sourceFilename:
           type: string
+        tempoBpm:
+          type: number
+        musicalKey:
+          type: string
+        mode:
+          type: string
+        durationSec:
+          type: number
         buttons:
           type: array
           items:

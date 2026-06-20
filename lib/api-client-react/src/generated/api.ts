@@ -20,7 +20,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  AudioInput,
+  AudioAnalysis,
   Catalog,
   Error,
   HealthStatus,
@@ -204,11 +204,11 @@ export const getProcessAudioUrl = () => {
 }
 
 /**
- * "Analyzes" an uploaded audio file (mocked) and returns the derived 4-button Yamaha Registration configuration mapped from the song's structure.
+ * Accepts real musical features measured from the uploaded audio (tempo, key, and per-section energy/brightness/dynamics) and maps them to a 4-button Yamaha Registration configuration.
 
- * @summary Process an uploaded audio file
+ * @summary Map analyzed audio to a registration
  */
-export const processAudio = async (audioInput: AudioInput, options?: RequestInit): Promise<RegistrationResult> => {
+export const processAudio = async (audioAnalysis: AudioAnalysis, options?: RequestInit): Promise<RegistrationResult> => {
 
   return customFetch<RegistrationResult>(getProcessAudioUrl(),
   {
@@ -216,7 +216,7 @@ export const processAudio = async (audioInput: AudioInput, options?: RequestInit
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...options?.headers },
     body: JSON.stringify(
-      audioInput,)
+      audioAnalysis,)
   }
 );}
 
@@ -224,8 +224,8 @@ export const processAudio = async (audioInput: AudioInput, options?: RequestInit
 
 
 export const getProcessAudioMutationOptions = <TError = ErrorType<Error>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof processAudio>>, TError,{data: BodyType<AudioInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof processAudio>>, TError,{data: BodyType<AudioInput>}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof processAudio>>, TError,{data: BodyType<AudioAnalysis>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof processAudio>>, TError,{data: BodyType<AudioAnalysis>}, TContext> => {
 
 const mutationKey = ['processAudio'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -237,7 +237,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof processAudio>>, {data: BodyType<AudioInput>}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof processAudio>>, {data: BodyType<AudioAnalysis>}> = (props) => {
           const {data} = props ?? {};
 
           return  processAudio(data,requestOptions)
@@ -251,18 +251,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type ProcessAudioMutationResult = NonNullable<Awaited<ReturnType<typeof processAudio>>>
-    export type ProcessAudioMutationBody = BodyType<AudioInput>
+    export type ProcessAudioMutationBody = BodyType<AudioAnalysis>
     export type ProcessAudioMutationError = ErrorType<Error>
 
     /**
- * @summary Process an uploaded audio file
+ * @summary Map analyzed audio to a registration
  */
 export const useProcessAudio = <TError = ErrorType<Error>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof processAudio>>, TError,{data: BodyType<AudioInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof processAudio>>, TError,{data: BodyType<AudioAnalysis>}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof processAudio>>,
         TError,
-        {data: BodyType<AudioInput>},
+        {data: BodyType<AudioAnalysis>},
         TContext
       > => {
       return useMutation(getProcessAudioMutationOptions(options));

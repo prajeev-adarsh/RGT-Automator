@@ -45,6 +45,9 @@ export interface ButtonConfig {
   buttonNumber: number;
   sectionName: string;
   energy: number;
+  brightness?: number;
+  startSec?: number;
+  durationSec?: number;
   style: CatalogEntry;
   variation: string;
   rightHandVoice: CatalogEntry;
@@ -54,16 +57,38 @@ export interface ButtonConfig {
 }
 
 /**
- * Metadata about the uploaded audio file to be processed.
+ * Measured features for one detected structural section of the song. Values are normalized 0-100 unless noted.
+
  */
-export interface AudioInput {
+export interface SectionAnalysis {
+  startSec: number;
+  durationSec: number;
+  energy: number;
+  brightness: number;
+  dynamics: number;
+}
+
+/**
+ * Real musical features extracted from the uploaded audio (decoded and analyzed client-side via the Web Audio API).
+
+ */
+export interface AudioAnalysis {
   /** @minLength 1 */
   filename: string;
+  durationSec: number;
+  tempoBpm: number;
+  musicalKey: string;
+  mode: string;
+  sections: SectionAnalysis[];
 }
 
 export interface RegistrationResult {
   songTitle: string;
   sourceFilename: string;
+  tempoBpm?: number;
+  musicalKey?: string;
+  mode?: string;
+  durationSec?: number;
   buttons: ButtonConfig[];
 }
 

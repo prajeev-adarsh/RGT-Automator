@@ -6,11 +6,12 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export * from './audioInput';
+export * from './audioAnalysis';
 export * from './buttonConfig';
 export * from './catalog';
 export * from './catalogEntry';
 export * from './error';
 export * from './healthStatus';
 export * from './registrationResult';
+export * from './sectionAnalysis';
 export * from './voiceLayer';

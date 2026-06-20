@@ -40,24 +40,42 @@ export const GetCatalogResponse = zod.object({
 
 
 /**
- * "Analyzes" an uploaded audio file (mocked) and returns the derived 4-button Yamaha Registration configuration mapped from the song's structure.
+ * Accepts real musical features measured from the uploaded audio (tempo, key, and per-section energy/brightness/dynamics) and maps them to a 4-button Yamaha Registration configuration.
 
- * @summary Process an uploaded audio file
+ * @summary Map analyzed audio to a registration
  */
 
 
 
 export const ProcessAudioBody = zod.object({
-  "filename": zod.string().min(1)
-}).describe('Metadata about the uploaded audio file to be processed.')
+  "filename": zod.string().min(1),
+  "durationSec": zod.number(),
+  "tempoBpm": zod.number(),
+  "musicalKey": zod.string(),
+  "mode": zod.string(),
+  "sections": zod.array(zod.object({
+  "startSec": zod.number(),
+  "durationSec": zod.number(),
+  "energy": zod.number(),
+  "brightness": zod.number(),
+  "dynamics": zod.number()
+}).describe('Measured features for one detected structural section of the song. Values are normalized 0-100 unless noted.\n'))
+}).describe('Real musical features extracted from the uploaded audio (decoded and analyzed client-side via the Web Audio API).\n')
 
 export const ProcessAudioResponse = zod.object({
   "songTitle": zod.string(),
   "sourceFilename": zod.string(),
+  "tempoBpm": zod.number().optional(),
+  "musicalKey": zod.string().optional(),
+  "mode": zod.string().optional(),
+  "durationSec": zod.number().optional(),
   "buttons": zod.array(zod.object({
   "buttonNumber": zod.number(),
   "sectionName": zod.string(),
   "energy": zod.number(),
+  "brightness": zod.number().optional(),
+  "startSec": zod.number().optional(),
+  "durationSec": zod.number().optional(),
   "style": zod.object({
   "name": zod.string(),
   "category": zod.string(),

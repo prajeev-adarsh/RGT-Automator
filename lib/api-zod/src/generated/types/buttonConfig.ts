@@ -15,6 +15,9 @@ export interface ButtonConfig {
   buttonNumber: number;
   sectionName: string;
   energy: number;
+  brightness?: number;
+  startSec?: number;
+  durationSec?: number;
   style: CatalogEntry;
   variation: string;
   rightHandVoice: CatalogEntry;

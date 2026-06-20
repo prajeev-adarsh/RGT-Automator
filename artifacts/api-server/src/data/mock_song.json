@@ -1,9 +1,0 @@
-{
-  "songTitle": "Untitled Performance",
-  "sections": [
-    { "buttonNumber": 1, "name": "Intro", "energy": 2 },
-    { "buttonNumber": 2, "name": "Verse", "energy": 4 },
-    { "buttonNumber": 3, "name": "Chorus", "energy": 8 },
-    { "buttonNumber": 4, "name": "Solo", "energy": 10 }
-  ]
-}

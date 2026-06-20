@@ -1,0 +1,1 @@
+- [RGT schema compatibility](rgt-schema-compat.md) — new registration/button fields must stay optional or old localStorage setups fail validation and vanish.
