@@ -123,3 +123,77 @@ export interface RegistrationResult {
   buttons: ButtonConfig[];
 }
 
+/**
+ * A real Yamaha registration bank uploaded as base64 for parsing.
+ */
+export interface TemplateParseBody {
+  filename: string;
+  /** @minLength 1 */
+  dataBase64: string;
+}
+
+/**
+ * One keyboard part within a registration slot and its current voice.
+ */
+export interface RegPartInfo {
+  /** Part identifier such as R1 R2 R3 or L. */
+  part: string;
+  /** @nullable */
+  voiceName: string | null;
+}
+
+/**
+ * A single registration memory slot read from a real bank.
+ */
+export interface RegInfo {
+  index: number;
+  name: string;
+  parts: RegPartInfo[];
+}
+
+/**
+ * A real voice found in the bank that can be transplanted into a slot.
+ */
+export interface PaletteVoice {
+  voiceName: string;
+  /** The part this voice was captured from such as R1 or L. */
+  part: string;
+}
+
+/**
+ * The registration slots and available voice palette of a parsed bank.
+ */
+export interface TemplateParseResponse {
+  registrations: RegInfo[];
+  palette: PaletteVoice[];
+}
+
+/**
+ * An instruction to rename a slot and set its right hand voice.
+ */
+export interface SlotAssignment {
+  /** @minimum 0 */
+  slotIndex: number;
+  name?: string;
+  /** The palette voice name to transplant into the right hand part. */
+  r1VoiceName?: string;
+}
+
+/**
+ * A template bank plus per slot assignments used to patch it.
+ */
+export interface TemplateBuildBody {
+  /** @minLength 1 */
+  templateBase64: string;
+  filename?: string;
+  assignments: SlotAssignment[];
+}
+
+/**
+ * The patched keyboard-loadable bank as base64.
+ */
+export interface TemplateBuildResponse {
+  filename: string;
+  dataBase64: string;
+}
+

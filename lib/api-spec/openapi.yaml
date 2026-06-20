@@ -67,6 +67,62 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /template/parse:
+    post:
+      operationId: parseTemplate
+      tags: [rgt]
+      summary: Parse a real registration bank
+      description: >
+        Accepts a real Yamaha .rgt registration bank (base64 encoded) exported
+        from the keyboard and returns its registration slots and the palette of
+        real voices it contains, for building a keyboard-loadable export.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TemplateParseBody"
+      responses:
+        "200":
+          description: The parsed registration bank
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TemplateParseResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /template/build:
+    post:
+      operationId: buildTemplate
+      tags: [rgt]
+      summary: Build a keyboard-loadable bank
+      description: >
+        Patches a real registration bank by transplanting chosen real voices
+        into registration slots and renaming them, returning a keyboard-loadable
+        .rgt as base64. All untouched data is preserved byte for byte.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TemplateBuildBody"
+      responses:
+        "200":
+          description: The patched keyboard-loadable bank
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TemplateBuildResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 components:
   schemas:
     HealthStatus:
@@ -282,3 +338,111 @@ components:
         - songTitle
         - sourceFilename
         - buttons
+    TemplateParseBody:
+      type: object
+      description: A real Yamaha registration bank uploaded as base64 for parsing.
+      properties:
+        filename:
+          type: string
+        dataBase64:
+          type: string
+          minLength: 1
+      required:
+        - filename
+        - dataBase64
+    RegPartInfo:
+      type: object
+      description: One keyboard part within a registration slot and its current voice.
+      properties:
+        part:
+          type: string
+          description: Part identifier such as R1 R2 R3 or L.
+        voiceName:
+          type: [string, "null"]
+      required:
+        - part
+        - voiceName
+    RegInfo:
+      type: object
+      description: A single registration memory slot read from a real bank.
+      properties:
+        index:
+          type: integer
+        name:
+          type: string
+        parts:
+          type: array
+          items:
+            $ref: "#/components/schemas/RegPartInfo"
+      required:
+        - index
+        - name
+        - parts
+    PaletteVoice:
+      type: object
+      description: A real voice found in the bank that can be transplanted into a slot.
+      properties:
+        voiceName:
+          type: string
+        part:
+          type: string
+          description: The part this voice was captured from such as R1 or L.
+      required:
+        - voiceName
+        - part
+    TemplateParseResponse:
+      type: object
+      description: The registration slots and available voice palette of a parsed bank.
+      properties:
+        registrations:
+          type: array
+          items:
+            $ref: "#/components/schemas/RegInfo"
+        palette:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaletteVoice"
+      required:
+        - registrations
+        - palette
+    SlotAssignment:
+      type: object
+      description: An instruction to rename a slot and set its right hand voice.
+      properties:
+        slotIndex:
+          type: integer
+          minimum: 0
+        name:
+          type: string
+        r1VoiceName:
+          type: string
+          description: The palette voice name to transplant into the right hand part.
+      required:
+        - slotIndex
+    TemplateBuildBody:
+      type: object
+      description: A template bank plus per slot assignments used to patch it.
+      properties:
+        templateBase64:
+          type: string
+          minLength: 1
+        filename:
+          type: string
+        assignments:
+          type: array
+          items:
+            $ref: "#/components/schemas/SlotAssignment"
+      required:
+        - templateBase64
+        - assignments
+    TemplateBuildResponse:
+      type: object
+      description: The patched keyboard-loadable bank as base64.
+      properties:
+        filename:
+          type: string
+        dataBase64:
+          type: string
+      required:
+        - filename
+        - dataBase64

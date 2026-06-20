@@ -146,3 +146,58 @@ export const ProcessAudioResponse = zod.object({
 })
 
 
+/**
+ * Accepts a real Yamaha .rgt registration bank (base64 encoded) exported from the keyboard and returns its registration slots and the palette of real voices it contains, for building a keyboard-loadable export.
+
+ * @summary Parse a real registration bank
+ */
+
+
+
+export const ParseTemplateBody = zod.object({
+  "filename": zod.string(),
+  "dataBase64": zod.string().min(1)
+}).describe('A real Yamaha registration bank uploaded as base64 for parsing.')
+
+export const ParseTemplateResponse = zod.object({
+  "registrations": zod.array(zod.object({
+  "index": zod.number(),
+  "name": zod.string(),
+  "parts": zod.array(zod.object({
+  "part": zod.string().describe('Part identifier such as R1 R2 R3 or L.'),
+  "voiceName": zod.string().nullable()
+}).describe('One keyboard part within a registration slot and its current voice.'))
+}).describe('A single registration memory slot read from a real bank.')),
+  "palette": zod.array(zod.object({
+  "voiceName": zod.string(),
+  "part": zod.string().describe('The part this voice was captured from such as R1 or L.')
+}).describe('A real voice found in the bank that can be transplanted into a slot.'))
+}).describe('The registration slots and available voice palette of a parsed bank.')
+
+
+/**
+ * Patches a real registration bank by transplanting chosen real voices into registration slots and renaming them, returning a keyboard-loadable .rgt as base64. All untouched data is preserved byte for byte.
+
+ * @summary Build a keyboard-loadable bank
+ */
+
+export const buildTemplateBodyAssignmentsItemSlotIndexMin = 0;
+
+
+
+export const BuildTemplateBody = zod.object({
+  "templateBase64": zod.string().min(1),
+  "filename": zod.string().optional(),
+  "assignments": zod.array(zod.object({
+  "slotIndex": zod.number().min(buildTemplateBodyAssignmentsItemSlotIndexMin),
+  "name": zod.string().optional(),
+  "r1VoiceName": zod.string().optional().describe('The palette voice name to transplant into the right hand part.')
+}).describe('An instruction to rename a slot and set its right hand voice.'))
+}).describe('A template bank plus per slot assignments used to patch it.')
+
+export const BuildTemplateResponse = zod.object({
+  "filename": zod.string(),
+  "dataBase64": zod.string()
+}).describe('The patched keyboard-loadable bank as base64.')
+
+

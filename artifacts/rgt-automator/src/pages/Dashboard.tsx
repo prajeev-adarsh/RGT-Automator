@@ -1,6 +1,12 @@
 import React, { useState, useRef, useCallback, useMemo, useEffect } from "react";
-import { useProcessAudio, useGetCatalog } from "@workspace/api-client-react";
-import { Upload, Activity, Cpu, Music, RefreshCw, Download, Settings2, ShieldCheck, Plus, X, Save, FolderOpen, Trash2, FileUp } from "lucide-react";
+import {
+  useProcessAudio,
+  useGetCatalog,
+  useParseTemplate,
+  useBuildTemplate,
+} from "@workspace/api-client-react";
+import type { TemplateParseResponse } from "@workspace/api-client-react";
+import { Upload, Activity, Cpu, Music, RefreshCw, Download, Settings2, ShieldCheck, Plus, X, Save, FolderOpen, Trash2, FileUp, Piano } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -33,6 +39,71 @@ import {
   type SavedSetup,
 } from "@/lib/savedSetups";
 import { analyzeAudioFile } from "@/lib/audioAnalysis";
+
+// --- Real .rgt template helpers -------------------------------------------
+// Sentinel value for "do not change this slot's right-hand voice".
+const KEEP_TEMPLATE_VOICE = "__keep__";
+
+function arrayBufferToBase64(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  let binary = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+function base64ToBlob(base64: string): Blob {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new Blob([bytes], { type: "application/octet-stream" });
+}
+
+function normalizeVoice(s: string): string {
+  return s.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function longestCommonSubstr(a: string, b: string): number {
+  if (!a || !b) return 0;
+  let best = 0;
+  const prev = new Array(b.length + 1).fill(0);
+  for (let i = 1; i <= a.length; i++) {
+    let diagPrev = 0;
+    for (let j = 1; j <= b.length; j++) {
+      const tmp = prev[j];
+      if (a[i - 1] === b[j - 1]) {
+        prev[j] = diagPrev + 1;
+        if (prev[j] > best) best = prev[j];
+      } else {
+        prev[j] = 0;
+      }
+      diagPrev = tmp;
+    }
+  }
+  return best;
+}
+
+// Pick the template voice whose name best matches a desired voice name.
+function nearestVoice(target: string, options: string[]): string {
+  if (options.length === 0) return "";
+  const t = normalizeVoice(target);
+  let best = options[0];
+  let bestScore = -1;
+  for (const option of options) {
+    const n = normalizeVoice(option);
+    let score: number;
+    if (n === t) score = 10000;
+    else if (n.includes(t) || t.includes(n)) score = 5000 + Math.min(n.length, t.length);
+    else score = longestCommonSubstr(t, n);
+    if (score > bestScore) {
+      bestScore = score;
+      best = option;
+    }
+  }
+  return best;
+}
 
 // Local types reflecting the prompt
 export interface CatalogEntry {
@@ -92,13 +163,31 @@ export default function Dashboard() {
   const [isSaveDialogOpen, setIsSaveDialogOpen] = useState(false);
   const [setupName, setSetupName] = useState("");
 
+  const [isExportDialogOpen, setIsExportDialogOpen] = useState(false);
+  const [templateBase64, setTemplateBase64] = useState<string | null>(null);
+  const [templateName, setTemplateName] = useState<string>("");
+  const [templateData, setTemplateData] = useState<TemplateParseResponse | null>(null);
+  // buttonNumber -> chosen template R1 voice name
+  const [slotVoices, setSlotVoices] = useState<Record<number, string>>({});
+
   const fileInputRef = useRef<HTMLInputElement>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
+  const templateInputRef = useRef<HTMLInputElement>(null);
 
   const { toast } = useToast();
 
   const catalogQuery = useGetCatalog();
   const processAudioMutation = useProcessAudio();
+  const parseTemplateMutation = useParseTemplate();
+  const buildTemplateMutation = useBuildTemplate();
+
+  const r1PaletteNames = useMemo(
+    () =>
+      templateData
+        ? templateData.palette.filter((v) => v.part === "R1").map((v) => v.voiceName)
+        : [],
+    [templateData],
+  );
 
   useEffect(() => {
     setSavedSetups(loadSetups());
@@ -278,6 +367,124 @@ export default function Dashboard() {
     URL.revokeObjectURL(url);
   };
 
+  const openExportDialog = () => {
+    if (!registrationData) return;
+    setIsExportDialogOpen(true);
+  };
+
+  const applyDefaultSlotVoices = useCallback(
+    (data: TemplateParseResponse) => {
+      if (!registrationData) return;
+      const r1Names = data.palette
+        .filter((v) => v.part === "R1")
+        .map((v) => v.voiceName);
+      if (r1Names.length === 0) return;
+      const next: Record<number, string> = {};
+      for (const btn of registrationData.buttons) {
+        const desired = btn.rightHandVoice?.name ?? "";
+        next[btn.buttonNumber] = nearestVoice(desired, r1Names);
+      }
+      setSlotVoices(next);
+    },
+    [registrationData],
+  );
+
+  const handleTemplateUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const buffer = await file.arrayBuffer();
+      const base64 = arrayBufferToBase64(buffer);
+      const result = await parseTemplateMutation.mutateAsync({
+        data: { filename: file.name, dataBase64: base64 },
+      });
+      setTemplateBase64(base64);
+      setTemplateName(file.name);
+      setTemplateData(result);
+      applyDefaultSlotVoices(result);
+      toast({
+        title: "Template loaded",
+        description: `Found ${result.registrations.length} slots and ${
+          result.palette.filter((v) => v.part === "R1").length
+        } right-hand voices in "${file.name}".`,
+      });
+    } catch (err) {
+      toast({
+        variant: "destructive",
+        title: "Could not read that bank",
+        description:
+          err instanceof Error
+            ? err.message
+            : "Make sure you uploaded a Registration Bank (.rgt) exported from your PSR-SX900.",
+      });
+    }
+  };
+
+  // Keep slot voice defaults in sync with the current song: when the analyzed
+  // song changes while a template is loaded, re-derive the matched voices so we
+  // never export stale assignments from a previous song.
+  useEffect(() => {
+    if (templateData && registrationData) {
+      applyDefaultSlotVoices(templateData);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [registrationData]);
+
+  const clearTemplate = () => {
+    setTemplateBase64(null);
+    setTemplateName("");
+    setTemplateData(null);
+    setSlotVoices({});
+    parseTemplateMutation.reset();
+  };
+
+  const handleRealExport = async () => {
+    if (!registrationData || !templateBase64 || !templateData) return;
+    const slotCount = templateData.registrations.length;
+    const assignments = registrationData.buttons
+      .map((btn, idx) => ({ btn, idx }))
+      .filter(({ idx }) => idx < slotCount)
+      .map(({ btn, idx }) => {
+        const chosen = slotVoices[btn.buttonNumber];
+        return {
+          slotIndex: idx,
+          name: (btn.sectionName || `Reg ${btn.buttonNumber}`).slice(0, 10),
+          r1VoiceName:
+            chosen && chosen !== KEEP_TEMPLATE_VOICE ? chosen : undefined,
+        };
+      });
+
+    try {
+      const result = await buildTemplateMutation.mutateAsync({
+        data: {
+          templateBase64,
+          filename: `${(registrationData.songTitle || "registration").replace(/[^a-zA-Z0-9-_]+/g, "_")}.rgt`,
+          assignments,
+        },
+      });
+      const blob = base64ToBlob(result.dataBase64);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = result.filename;
+      a.click();
+      URL.revokeObjectURL(url);
+      setIsExportDialogOpen(false);
+      toast({
+        title: "Real .rgt exported",
+        description: `Copy "${result.filename}" to a USB stick and load it on your PSR-SX900.`,
+      });
+    } catch (err) {
+      toast({
+        variant: "destructive",
+        title: "Export failed",
+        description:
+          err instanceof Error ? err.message : "Could not build the .rgt file.",
+      });
+    }
+  };
+
   const handleReset = () => {
     setUploadedFile(null);
     setRegistrationData(null);
@@ -453,9 +660,13 @@ export default function Dashboard() {
                 <RefreshCw className="w-4 h-4 mr-2" />
                 RESET
               </Button>
-              <Button onClick={handleExport} size="sm" className="font-mono text-xs glow-primary" data-testid="button-export">
+              <Button variant="outline" onClick={handleExport} size="sm" className="font-mono text-xs" data-testid="button-export">
                 <Download className="w-4 h-4 mr-2" />
-                EXPORT .RGT
+                PLAN (JSON)
+              </Button>
+              <Button onClick={openExportDialog} size="sm" className="font-mono text-xs glow-primary" data-testid="button-export-keyboard">
+                <Piano className="w-4 h-4 mr-2" />
+                EXPORT TO KEYBOARD
               </Button>
             </>
           )}
@@ -491,6 +702,149 @@ export default function Dashboard() {
             <Button onClick={handleSaveSetup} disabled={!setupName.trim()} className="glow-primary" data-testid="button-confirm-save">
               <Save className="w-4 h-4 mr-2" />
               Save Setup
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={isExportDialogOpen}
+        onOpenChange={(open) => setIsExportDialogOpen(open)}
+      >
+        <DialogContent className="max-w-2xl" data-testid="dialog-export-keyboard">
+          <DialogHeader>
+            <DialogTitle>Export to your PSR-SX900</DialogTitle>
+            <DialogDescription>
+              Upload a Registration Bank you exported from the keyboard. We keep its
+              styles, splits and effects, and swap the right-hand voice of each slot
+              to match your song. The result loads straight onto the keyboard.
+            </DialogDescription>
+          </DialogHeader>
+
+          <input
+            type="file"
+            ref={templateInputRef}
+            className="hidden"
+            accept=".rgt"
+            onChange={handleTemplateUpload}
+            data-testid="input-template"
+          />
+
+          {!templateData ? (
+            <div className="flex flex-col items-center justify-center border-2 border-dashed border-border/60 rounded-lg p-8 text-center">
+              <Piano className="w-10 h-10 text-muted-foreground mb-4" />
+              <p className="text-sm text-muted-foreground max-w-sm mb-6">
+                On your keyboard, export one Registration Bank to a USB stick, then
+                upload that <span className="font-mono">.rgt</span> file here as a
+                template.
+              </p>
+              <Button
+                onClick={() => templateInputRef.current?.click()}
+                disabled={parseTemplateMutation.isPending}
+                className="font-mono glow-primary"
+                data-testid="button-upload-template"
+              >
+                <FileUp className="w-4 h-4 mr-2" />
+                {parseTemplateMutation.isPending ? "READING..." : "UPLOAD TEMPLATE BANK"}
+              </Button>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between gap-4 bg-secondary/50 p-3 rounded-md border border-border">
+                <div className="min-w-0">
+                  <p className="text-xs text-muted-foreground font-mono">TEMPLATE</p>
+                  <p className="font-medium truncate" data-testid="text-template-name">
+                    {templateName}
+                  </p>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={clearTemplate}
+                  className="font-mono text-xs shrink-0"
+                  data-testid="button-change-template"
+                >
+                  <X className="w-4 h-4 mr-1" />
+                  Change
+                </Button>
+              </div>
+
+              <div className="space-y-3 max-h-[45vh] overflow-y-auto pr-1">
+                {registrationData?.buttons.map((btn, idx) => {
+                  const slot = templateData.registrations[idx];
+                  if (!slot) return null;
+                  return (
+                    <div
+                      key={btn.buttonNumber}
+                      className="flex items-center gap-3 p-3 rounded-md border border-border bg-card"
+                      data-testid={`row-slot-${btn.buttonNumber}`}
+                    >
+                      <Badge variant="outline" className="font-mono shrink-0">
+                        BTN {btn.buttonNumber}
+                      </Badge>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium truncate">
+                          {btn.sectionName || `Section ${btn.buttonNumber}`}
+                        </p>
+                        <p className="text-xs text-muted-foreground font-mono truncate">
+                          wants {btn.rightHandVoice?.name ?? "—"}
+                        </p>
+                      </div>
+                      <Select
+                        value={slotVoices[btn.buttonNumber] ?? KEEP_TEMPLATE_VOICE}
+                        onValueChange={(value) =>
+                          setSlotVoices((prev) => ({ ...prev, [btn.buttonNumber]: value }))
+                        }
+                      >
+                        <SelectTrigger
+                          className="w-48 shrink-0 font-mono text-xs"
+                          data-testid={`select-slot-voice-${btn.buttonNumber}`}
+                        >
+                          <SelectValue placeholder="Keep template voice" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem
+                            value={KEEP_TEMPLATE_VOICE}
+                            className="font-mono text-xs"
+                          >
+                            Keep template voice
+                          </SelectItem>
+                          {r1PaletteNames.map((name) => (
+                            <SelectItem key={name} value={name} className="font-mono text-xs">
+                              {name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <p className="text-xs text-muted-foreground">
+                Only the right-hand voice is changed. Left-hand, layers, styles and
+                effects stay exactly as they are in your template. Slots beyond the
+                template's {templateData.registrations.length} are left untouched.
+              </p>
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setIsExportDialogOpen(false)}
+              data-testid="button-cancel-export"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleRealExport}
+              disabled={!templateData || buildTemplateMutation.isPending}
+              className="glow-primary"
+              data-testid="button-download-rgt"
+            >
+              <Download className="w-4 h-4 mr-2" />
+              {buildTemplateMutation.isPending ? "BUILDING..." : "DOWNLOAD .RGT"}
             </Button>
           </DialogFooter>
         </DialogContent>

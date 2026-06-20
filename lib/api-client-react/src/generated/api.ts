@@ -24,7 +24,11 @@ import type {
   Catalog,
   Error,
   HealthStatus,
-  RegistrationResult
+  RegistrationResult,
+  TemplateBuildBody,
+  TemplateBuildResponse,
+  TemplateParseBody,
+  TemplateParseResponse
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -266,5 +270,151 @@ export const useProcessAudio = <TError = ErrorType<Error>,
         TContext
       > => {
       return useMutation(getProcessAudioMutationOptions(options));
+    }
+
+export const getParseTemplateUrl = () => {
+
+
+
+
+  return `/api/template/parse`
+}
+
+/**
+ * Accepts a real Yamaha .rgt registration bank (base64 encoded) exported from the keyboard and returns its registration slots and the palette of real voices it contains, for building a keyboard-loadable export.
+
+ * @summary Parse a real registration bank
+ */
+export const parseTemplate = async (templateParseBody: TemplateParseBody, options?: RequestInit): Promise<TemplateParseResponse> => {
+
+  return customFetch<TemplateParseResponse>(getParseTemplateUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      templateParseBody,)
+  }
+);}
+
+
+
+
+export const getParseTemplateMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof parseTemplate>>, TError,{data: BodyType<TemplateParseBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof parseTemplate>>, TError,{data: BodyType<TemplateParseBody>}, TContext> => {
+
+const mutationKey = ['parseTemplate'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof parseTemplate>>, {data: BodyType<TemplateParseBody>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  parseTemplate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ParseTemplateMutationResult = NonNullable<Awaited<ReturnType<typeof parseTemplate>>>
+    export type ParseTemplateMutationBody = BodyType<TemplateParseBody>
+    export type ParseTemplateMutationError = ErrorType<Error>
+
+    /**
+ * @summary Parse a real registration bank
+ */
+export const useParseTemplate = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof parseTemplate>>, TError,{data: BodyType<TemplateParseBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof parseTemplate>>,
+        TError,
+        {data: BodyType<TemplateParseBody>},
+        TContext
+      > => {
+      return useMutation(getParseTemplateMutationOptions(options));
+    }
+
+export const getBuildTemplateUrl = () => {
+
+
+
+
+  return `/api/template/build`
+}
+
+/**
+ * Patches a real registration bank by transplanting chosen real voices into registration slots and renaming them, returning a keyboard-loadable .rgt as base64. All untouched data is preserved byte for byte.
+
+ * @summary Build a keyboard-loadable bank
+ */
+export const buildTemplate = async (templateBuildBody: TemplateBuildBody, options?: RequestInit): Promise<TemplateBuildResponse> => {
+
+  return customFetch<TemplateBuildResponse>(getBuildTemplateUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      templateBuildBody,)
+  }
+);}
+
+
+
+
+export const getBuildTemplateMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof buildTemplate>>, TError,{data: BodyType<TemplateBuildBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof buildTemplate>>, TError,{data: BodyType<TemplateBuildBody>}, TContext> => {
+
+const mutationKey = ['buildTemplate'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof buildTemplate>>, {data: BodyType<TemplateBuildBody>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  buildTemplate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type BuildTemplateMutationResult = NonNullable<Awaited<ReturnType<typeof buildTemplate>>>
+    export type BuildTemplateMutationBody = BodyType<TemplateBuildBody>
+    export type BuildTemplateMutationError = ErrorType<Error>
+
+    /**
+ * @summary Build a keyboard-loadable bank
+ */
+export const useBuildTemplate = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof buildTemplate>>, TError,{data: BodyType<TemplateBuildBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof buildTemplate>>,
+        TError,
+        {data: BodyType<TemplateBuildBody>},
+        TContext
+      > => {
+      return useMutation(getBuildTemplateMutationOptions(options));
     }
 
