@@ -1,0 +1,304 @@
+import React, { useState, useRef, useCallback } from "react";
+import { useProcessAudio, useGetCatalog } from "@workspace/api-client-react";
+import { Upload, Activity, Cpu, Music, RefreshCw, Download, Settings2, ShieldCheck } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
+
+// Local types reflecting the prompt
+export interface CatalogEntry {
+  name: string;
+  category: string;
+  msb: number;
+  lsb: number;
+  pc: number;
+}
+
+export interface ButtonConfig {
+  buttonNumber: number;
+  sectionName: string;
+  energy: number;
+  style: CatalogEntry;
+  variation: string;
+  rightHandVoice: CatalogEntry;
+  effects: string[];
+}
+
+export interface RegistrationResult {
+  songTitle: string;
+  sourceFilename: string;
+  buttons: ButtonConfig[];
+}
+
+export default function Dashboard() {
+  const [uploadedFile, setUploadedFile] = useState<File | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [registrationData, setRegistrationData] = useState<RegistrationResult | null>(null);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const catalogQuery = useGetCatalog();
+  const processAudioMutation = useProcessAudio();
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(true);
+  };
+
+  const handleDragLeave = () => {
+    setIsDragging(false);
+  };
+
+  const processFile = useCallback((file: File) => {
+    setUploadedFile(file);
+    processAudioMutation.mutate(
+      { data: { filename: file.name } },
+      {
+        onSuccess: (data) => {
+          // Add a slight delay for dramatic effect of "analyzing"
+          setTimeout(() => {
+            setRegistrationData(data as RegistrationResult);
+          }, 1500);
+        },
+      }
+    );
+  }, [processAudioMutation]);
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(false);
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      processFile(e.dataTransfer.files[0]);
+    }
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      processFile(e.target.files[0]);
+    }
+  };
+
+  const handleVoiceChange = (buttonNumber: number, voiceName: string) => {
+    if (!registrationData || !catalogQuery.data) return;
+
+    const newVoice = catalogQuery.data.voices.find(v => v.name === voiceName);
+    if (!newVoice) return;
+
+    setRegistrationData(prev => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        buttons: prev.buttons.map(b => 
+          b.buttonNumber === buttonNumber ? { ...b, rightHandVoice: newVoice } : b
+        )
+      };
+    });
+  };
+
+  const handleExport = () => {
+    if (!registrationData) return;
+    const blob = new Blob([JSON.stringify(registrationData, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'song_data.rgt';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleReset = () => {
+    setUploadedFile(null);
+    setRegistrationData(null);
+    processAudioMutation.reset();
+  };
+
+  const isAnalyzing = processAudioMutation.isPending || (processAudioMutation.isSuccess && !registrationData);
+
+  return (
+    <div className="min-h-[100dvh] w-full p-4 md:p-8 flex flex-col items-center">
+      {/* Header */}
+      <header className="w-full max-w-6xl flex items-center justify-between mb-8 pb-4 border-b border-border/50">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded bg-primary/10 border border-primary/30 flex items-center justify-center glow-primary">
+            <Settings2 className="w-5 h-5 text-primary" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-white m-0 leading-tight">RGT-Automator</h1>
+            <p className="text-xs text-muted-foreground font-mono">YAMAHA REGISTRATION MATRIX</p>
+          </div>
+        </div>
+        {registrationData && (
+          <div className="flex items-center gap-4">
+            <Button variant="outline" size="sm" onClick={handleReset} className="font-mono text-xs" data-testid="button-reset">
+              <RefreshCw className="w-4 h-4 mr-2" />
+              RESET
+            </Button>
+            <Button onClick={handleExport} size="sm" className="font-mono text-xs glow-primary" data-testid="button-export">
+              <Download className="w-4 h-4 mr-2" />
+              EXPORT .RGT
+            </Button>
+          </div>
+        )}
+      </header>
+
+      {/* Main Content Area */}
+      <main className="w-full max-w-6xl flex-1 flex flex-col">
+        {!uploadedFile && !isAnalyzing && (
+          <div 
+            className={`flex-1 flex flex-col items-center justify-center border-2 border-dashed rounded-xl transition-all duration-200 p-12 text-center synth-panel ${
+              isDragging ? "border-primary bg-primary/5 scale-[1.01]" : "border-border/50 hover:border-primary/30 hover:bg-white/[0.02]"
+            }`}
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+            data-testid="dropzone-upload"
+          >
+            <div className="w-20 h-20 rounded-full bg-secondary flex items-center justify-center mb-6 shadow-inner">
+              <Upload className={`w-8 h-8 ${isDragging ? "text-primary animate-bounce" : "text-muted-foreground"}`} />
+            </div>
+            <h2 className="text-xl font-semibold mb-2">Initialize Analysis Sequence</h2>
+            <p className="text-muted-foreground max-w-md mb-8">
+              Drop your backing track or reference audio here. The neural matrix will extract structure and map suitable styles and voices.
+            </p>
+            <input 
+              type="file" 
+              ref={fileInputRef} 
+              className="hidden" 
+              accept="audio/*"
+              onChange={handleFileChange}
+              data-testid="input-file"
+            />
+            <Button size="lg" onClick={() => fileInputRef.current?.click()} className="font-mono glow-primary">
+              <Music className="w-4 h-4 mr-2" />
+              BROWSE AUDIO FILE
+            </Button>
+          </div>
+        )}
+
+        {isAnalyzing && (
+          <div className="flex-1 flex flex-col items-center justify-center" data-testid="state-analyzing">
+            <div className="relative w-32 h-32 flex items-center justify-center mb-8">
+              <div className="absolute inset-0 border-4 border-primary/20 rounded-full animate-ping" style={{ animationDuration: '3s' }}></div>
+              <div className="absolute inset-4 border-4 border-accent/40 rounded-full animate-spin" style={{ animationDirection: 'reverse', animationDuration: '4s' }}></div>
+              <Activity className="w-12 h-12 text-primary animate-pulse" />
+            </div>
+            <h3 className="text-xl font-mono font-bold text-white mb-2 tracking-widest uppercase">Analyzing Structure</h3>
+            <p className="text-primary font-mono text-sm">Extracting tempo, key, and section boundaries...</p>
+            <div className="w-64 h-1 bg-secondary mt-8 rounded overflow-hidden">
+              <div className="h-full bg-primary animate-in fade-in slide-in-from-left-full duration-1000 repeat-infinite"></div>
+            </div>
+          </div>
+        )}
+
+        {registrationData && (
+          <div className="animate-in fade-in slide-in-from-bottom-8 duration-700 w-full" data-testid="dashboard-results">
+            <div className="mb-8 flex items-center gap-4 bg-secondary/50 p-4 rounded-lg border border-border">
+              <ShieldCheck className="text-accent w-6 h-6" />
+              <div>
+                <p className="text-sm text-muted-foreground font-mono">TARGET SONG</p>
+                <p className="font-bold text-lg">{registrationData.songTitle}</p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+              {registrationData.buttons.map((btn, idx) => (
+                <RegistrationCard 
+                  key={btn.buttonNumber} 
+                  config={btn} 
+                  catalog={catalogQuery.data} 
+                  onVoiceChange={handleVoiceChange}
+                  delayMs={idx * 150}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
+
+// Subcomponent for the cards
+function RegistrationCard({ 
+  config, 
+  catalog, 
+  onVoiceChange,
+  delayMs
+}: { 
+  config: ButtonConfig; 
+  catalog?: { voices: CatalogEntry[], styles: CatalogEntry[] }; 
+  onVoiceChange: (btn: number, voice: string) => void;
+  delayMs: number;
+}) {
+  return (
+    <Card 
+      className="synth-panel border-border relative overflow-hidden group hover:border-primary/50 transition-colors animate-in fade-in zoom-in-95 fill-mode-both"
+      style={{ animationDelay: `${delayMs}ms`, animationDuration: '500ms' }}
+      data-testid={`card-button-${config.buttonNumber}`}
+    >
+      {/* Active Indicator Top Bar */}
+      <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-primary/50 to-primary opacity-50 group-hover:opacity-100 transition-opacity"></div>
+      
+      <CardHeader className="pb-2 pt-6 relative">
+        <div className="absolute top-4 right-4 text-6xl font-black font-mono text-muted/20 select-none pointer-events-none">
+          {config.buttonNumber}
+        </div>
+        <CardTitle className="flex items-center justify-between z-10 relative">
+          <span className="text-sm font-mono text-muted-foreground">REG MEMORY {config.buttonNumber}</span>
+        </CardTitle>
+        <div className="mt-2 z-10 relative">
+          <h3 className="text-2xl font-bold uppercase tracking-wide text-white">{config.sectionName}</h3>
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-6 relative z-10">
+        
+        {/* Style Info */}
+        <div className="space-y-1.5 p-3 rounded bg-black/40 border border-white/5">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-mono text-muted-foreground">STYLE</span>
+            <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20 font-mono text-[10px]">
+              VAR {config.variation}
+            </Badge>
+          </div>
+          <p className="font-medium text-sm truncate" title={config.style.name}>{config.style.name}</p>
+        </div>
+
+        {/* Voice Select */}
+        <div className="space-y-1.5">
+          <span className="text-xs font-mono text-accent">RIGHT 1 VOICE</span>
+          <Select 
+            value={config.rightHandVoice.name} 
+            onValueChange={(val) => onVoiceChange(config.buttonNumber, val)}
+          >
+            <SelectTrigger className="w-full bg-black/40 border-white/10 font-medium font-mono text-sm h-10 focus:ring-accent" data-testid={`select-voice-${config.buttonNumber}`}>
+              <SelectValue placeholder="Select Voice" />
+            </SelectTrigger>
+            <SelectContent className="max-h-[300px]">
+              {catalog?.voices.map(voice => (
+                <SelectItem key={voice.name} value={voice.name} className="font-mono text-sm">
+                  {voice.name} <span className="text-muted-foreground ml-2 text-xs">({voice.category})</span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        {/* DSP Effects */}
+        <div className="space-y-2 pt-2 border-t border-border/50">
+          <span className="text-xs font-mono text-muted-foreground flex items-center gap-1">
+            <Cpu className="w-3 h-3" /> ACTIVE DSP
+          </span>
+          <div className="flex flex-wrap gap-1.5">
+            {config.effects.map(fx => (
+              <Badge key={fx} variant="secondary" className="bg-secondary/80 text-xs font-mono px-1.5 py-0 rounded-sm">
+                {fx}
+              </Badge>
+            ))}
+          </div>
+        </div>
+
+      </CardContent>
+    </Card>
+  );
+}

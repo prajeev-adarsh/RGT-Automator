@@ -1,6 +1,6 @@
-# [Project name]
+# RGT-Automator
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+A web tool for live keyboardists on Yamaha arranger workstations (PSR-SX, Genos): upload an audio file, have its structure mapped onto a 4-button Yamaha Registration configuration, edit the right-hand voices, and export the result as a `song_data.rgt` file.
 
 ## Run & Operate
 
@@ -22,15 +22,25 @@ _Replace the heading above with the project's name, and this line with one sente
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- Frontend (single page): `artifacts/rgt-automator/src/pages/Dashboard.tsx` — upload, processing, the 4 registration cards, and export.
+- API contract (source of truth): `lib/api-spec/openapi.yaml` — run codegen after any change.
+- Backend routes: `artifacts/api-server/src/routes/rgt/index.ts` (`GET /api/catalog`, `POST /api/process`).
+- Mapping logic: `artifacts/api-server/src/lib/rgt.ts`.
+- Static data: `artifacts/api-server/src/data/yamaha_catalog.json` (voices + styles), `mock_song.json` (fixed Intro/Verse/Chorus/Solo structure).
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- Audio "analysis" is mocked: `/process` ignores file contents and always returns the same 4-section structure (Intro/Verse/Chorus/Solo) mapped via fixed rules in `rgt.ts`. The song title is derived from the uploaded filename.
+- Upload sends only the filename as JSON (no multipart) since analysis is mocked — keeps the OpenAPI/orval client simple.
+- `.rgt` export is structured JSON (built client-side from current card state) with the filename forced to `song_data.rgt` — not a real Yamaha binary.
+- No database/persistence; all editable state lives in browser session.
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+- Upload an audio file (drag-and-drop or browse), see a brief processing state, then review a 4-button Yamaha Registration layout.
+- Each button card shows section name, mapped Style + variation (A-D), right-hand voice, and effects/DSP.
+- The right-hand voice per card is editable via a dropdown sourced from the Yamaha catalog; cards update live.
+- Export the current configuration as `song_data.rgt`.
 
 ## User preferences
 

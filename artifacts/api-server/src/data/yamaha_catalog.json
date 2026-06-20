@@ -1,0 +1,41 @@
+{
+  "voices": [
+    { "name": "Live! Concert Grand", "category": "Piano", "msb": 0, "lsb": 113, "pc": 0 },
+    { "name": "Live! Pop Grand", "category": "Piano", "msb": 0, "lsb": 114, "pc": 0 },
+    { "name": "MidiGrand", "category": "Piano", "msb": 0, "lsb": 112, "pc": 0 },
+    { "name": "Stage E.Piano", "category": "E.Piano", "msb": 0, "lsb": 116, "pc": 4 },
+    { "name": "Suitcase E.Piano", "category": "E.Piano", "msb": 0, "lsb": 117, "pc": 4 },
+    { "name": "Cool! Galaxy EP", "category": "E.Piano", "msb": 0, "lsb": 118, "pc": 5 },
+    { "name": "Jazz Organ", "category": "Organ", "msb": 0, "lsb": 120, "pc": 16 },
+    { "name": "Cool! Rotor Organ", "category": "Organ", "msb": 0, "lsb": 121, "pc": 18 },
+    { "name": "Gospel Organ", "category": "Organ", "msb": 0, "lsb": 122, "pc": 17 },
+    { "name": "Live! Strings", "category": "Strings", "msb": 0, "lsb": 96, "pc": 48 },
+    { "name": "Concert Strings", "category": "Strings", "msb": 0, "lsb": 97, "pc": 49 },
+    { "name": "Cinema Strings", "category": "Strings", "msb": 0, "lsb": 98, "pc": 50 },
+    { "name": "Sweet! Trumpet", "category": "Brass", "msb": 0, "lsb": 80, "pc": 56 },
+    { "name": "Power Brass", "category": "Brass", "msb": 0, "lsb": 81, "pc": 61 },
+    { "name": "Big Band Brass", "category": "Brass", "msb": 0, "lsb": 82, "pc": 61 },
+    { "name": "Sweet! Tenor Sax", "category": "Sax", "msb": 0, "lsb": 84, "pc": 66 },
+    { "name": "Sweet! Soprano Sax", "category": "Sax", "msb": 0, "lsb": 85, "pc": 64 },
+    { "name": "Cool! Alto Sax", "category": "Sax", "msb": 0, "lsb": 86, "pc": 65 },
+    { "name": "Cool! Clean Guitar", "category": "Guitar", "msb": 0, "lsb": 88, "pc": 27 },
+    { "name": "Cool! Overdrive Guitar", "category": "Guitar", "msb": 0, "lsb": 89, "pc": 29 },
+    { "name": "Cool! Distortion Lead", "category": "Guitar", "msb": 0, "lsb": 90, "pc": 30 },
+    { "name": "Square Lead", "category": "Synth Lead", "msb": 0, "lsb": 100, "pc": 80 },
+    { "name": "Saw Lead", "category": "Synth Lead", "msb": 0, "lsb": 101, "pc": 81 },
+    { "name": "Analogon Lead", "category": "Synth Lead", "msb": 0, "lsb": 102, "pc": 81 },
+    { "name": "Warm Pad", "category": "Synth Pad", "msb": 0, "lsb": 104, "pc": 89 },
+    { "name": "Sweep Pad", "category": "Synth Pad", "msb": 0, "lsb": 105, "pc": 95 }
+  ],
+  "styles": [
+    { "name": "EpicBallad", "category": "Ballad", "msb": 104, "lsb": 0, "pc": 0 },
+    { "name": "PianoBallad", "category": "Ballad", "msb": 104, "lsb": 1, "pc": 1 },
+    { "name": "60sPopRock", "category": "Pop", "msb": 104, "lsb": 8, "pc": 8 },
+    { "name": "PartyPop", "category": "Pop", "msb": 104, "lsb": 9, "pc": 9 },
+    { "name": "Cool8Beat", "category": "Pop", "msb": 104, "lsb": 10, "pc": 10 },
+    { "name": "ModernShuffle", "category": "Rock", "msb": 104, "lsb": 16, "pc": 16 },
+    { "name": "PowerRock", "category": "Rock", "msb": 104, "lsb": 17, "pc": 17 },
+    { "name": "BigBandFast", "category": "Swing", "msb": 104, "lsb": 24, "pc": 24 },
+    { "name": "FunkPop", "category": "Funk", "msb": 104, "lsb": 32, "pc": 32 }
+  ]
+}

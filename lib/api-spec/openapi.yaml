@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: rgt
+    description: RGT-Automator operations
 paths:
   /healthz:
     get:
@@ -24,6 +26,47 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /catalog:
+    get:
+      operationId: getCatalog
+      tags: [rgt]
+      summary: Get Yamaha catalog
+      description: Returns the available Yamaha styles and voices for populating UI dropdowns.
+      responses:
+        "200":
+          description: The Yamaha catalog of styles and voices
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Catalog"
+  /process:
+    post:
+      operationId: processAudio
+      tags: [rgt]
+      summary: Process an uploaded audio file
+      description: >
+        "Analyzes" an uploaded audio file (mocked) and returns the derived
+        4-button Yamaha Registration configuration mapped from the song's
+        structure.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AudioInput"
+      responses:
+        "200":
+          description: The derived registration configuration
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegistrationResult"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 components:
   schemas:
     HealthStatus:
@@ -33,4 +76,96 @@ components:
           type: string
       required:
         - status
-
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+    CatalogEntry:
+      type: object
+      description: A Yamaha catalog entry with MIDI bank/program addressing.
+      properties:
+        name:
+          type: string
+        category:
+          type: string
+        msb:
+          type: integer
+        lsb:
+          type: integer
+        pc:
+          type: integer
+      required:
+        - name
+        - category
+        - msb
+        - lsb
+        - pc
+    Catalog:
+      type: object
+      properties:
+        voices:
+          type: array
+          items:
+            $ref: "#/components/schemas/CatalogEntry"
+        styles:
+          type: array
+          items:
+            $ref: "#/components/schemas/CatalogEntry"
+      required:
+        - voices
+        - styles
+    ButtonConfig:
+      type: object
+      description: A single Yamaha Registration Button configuration (1-4).
+      properties:
+        buttonNumber:
+          type: integer
+        sectionName:
+          type: string
+        energy:
+          type: integer
+        style:
+          $ref: "#/components/schemas/CatalogEntry"
+        variation:
+          type: string
+        rightHandVoice:
+          $ref: "#/components/schemas/CatalogEntry"
+        effects:
+          type: array
+          items:
+            type: string
+      required:
+        - buttonNumber
+        - sectionName
+        - energy
+        - style
+        - variation
+        - rightHandVoice
+        - effects
+    AudioInput:
+      type: object
+      description: Metadata about the uploaded audio file to be processed.
+      properties:
+        filename:
+          type: string
+          minLength: 1
+      required:
+        - filename
+    RegistrationResult:
+      type: object
+      properties:
+        songTitle:
+          type: string
+        sourceFilename:
+          type: string
+        buttons:
+          type: array
+          items:
+            $ref: "#/components/schemas/ButtonConfig"
+      required:
+        - songTitle
+        - sourceFilename
+        - buttons
