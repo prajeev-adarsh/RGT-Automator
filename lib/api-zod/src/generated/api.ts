@@ -73,6 +73,26 @@ export const ProcessAudioResponse = zod.object({
   "lsb": zod.number(),
   "pc": zod.number()
 }).describe('A Yamaha catalog entry with MIDI bank\/program addressing.'),
+  "rightHandVoice2": zod.object({
+  "voice": zod.object({
+  "name": zod.string(),
+  "category": zod.string(),
+  "msb": zod.number(),
+  "lsb": zod.number(),
+  "pc": zod.number()
+}).describe('A Yamaha catalog entry with MIDI bank\/program addressing.'),
+  "enabled": zod.boolean()
+}).describe('An optional voice layer (Right 2 or Left) that can be enabled or disabled independently of the always-on Right 1 voice.\n'),
+  "leftHandVoice": zod.object({
+  "voice": zod.object({
+  "name": zod.string(),
+  "category": zod.string(),
+  "msb": zod.number(),
+  "lsb": zod.number(),
+  "pc": zod.number()
+}).describe('A Yamaha catalog entry with MIDI bank\/program addressing.'),
+  "enabled": zod.boolean()
+}).describe('An optional voice layer (Right 2 or Left) that can be enabled or disabled independently of the always-on Right 1 voice.\n'),
   "effects": zod.array(zod.string())
 }).describe('A single Yamaha Registration Button configuration (1-4).'))
 })

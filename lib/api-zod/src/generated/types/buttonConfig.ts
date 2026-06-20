@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { CatalogEntry } from './catalogEntry';
+import type { VoiceLayer } from './voiceLayer';
 
 /**
  * A single Yamaha Registration Button configuration (1-4).
@@ -17,5 +18,7 @@ export interface ButtonConfig {
   style: CatalogEntry;
   variation: string;
   rightHandVoice: CatalogEntry;
+  rightHandVoice2: VoiceLayer;
+  leftHandVoice: VoiceLayer;
   effects: string[];
 }

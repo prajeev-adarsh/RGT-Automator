@@ -13,3 +13,4 @@ export * from './catalogEntry';
 export * from './error';
 export * from './healthStatus';
 export * from './registrationResult';
+export * from './voiceLayer';

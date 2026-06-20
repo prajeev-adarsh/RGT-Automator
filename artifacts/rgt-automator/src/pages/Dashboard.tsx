@@ -41,6 +41,11 @@ export interface CatalogEntry {
   pc: number;
 }
 
+export interface VoiceLayer {
+  voice: CatalogEntry;
+  enabled: boolean;
+}
+
 export interface ButtonConfig {
   buttonNumber: number;
   sectionName: string;
@@ -48,6 +53,8 @@ export interface ButtonConfig {
   style: CatalogEntry;
   variation: string;
   rightHandVoice: CatalogEntry;
+  rightHandVoice2: VoiceLayer;
+  leftHandVoice: VoiceLayer;
   effects: string[];
 }
 
@@ -131,6 +138,31 @@ export default function Dashboard() {
     const newVoice = catalogQuery.data.voices.find(v => v.name === voiceName);
     if (!newVoice) return;
     updateButton(buttonNumber, b => ({ ...b, rightHandVoice: newVoice }));
+  };
+
+  const handleLayerVoiceChange = (
+    buttonNumber: number,
+    layer: "rightHandVoice2" | "leftHandVoice",
+    voiceName: string,
+  ) => {
+    if (!catalogQuery.data) return;
+    const newVoice = catalogQuery.data.voices.find(v => v.name === voiceName);
+    if (!newVoice) return;
+    updateButton(buttonNumber, b => ({
+      ...b,
+      [layer]: { ...b[layer], voice: newVoice },
+    }));
+  };
+
+  const handleLayerToggle = (
+    buttonNumber: number,
+    layer: "rightHandVoice2" | "leftHandVoice",
+    enabled: boolean,
+  ) => {
+    updateButton(buttonNumber, b => ({
+      ...b,
+      [layer]: { ...b[layer], enabled },
+    }));
   };
 
   const handleStyleChange = (buttonNumber: number, styleName: string) => {
@@ -464,6 +496,8 @@ export default function Dashboard() {
                   catalog={catalogQuery.data} 
                   effectsPool={effectsPool}
                   onVoiceChange={handleVoiceChange}
+                  onLayerVoiceChange={handleLayerVoiceChange}
+                  onLayerToggle={handleLayerToggle}
                   onStyleChange={handleStyleChange}
                   onVariationChange={handleVariationChange}
                   onEffectToggle={handleEffectToggle}
@@ -487,6 +521,8 @@ function RegistrationCard({
   catalog, 
   effectsPool,
   onVoiceChange,
+  onLayerVoiceChange,
+  onLayerToggle,
   onStyleChange,
   onVariationChange,
   onEffectToggle,
@@ -497,6 +533,8 @@ function RegistrationCard({
   catalog?: { voices: CatalogEntry[], styles: CatalogEntry[] }; 
   effectsPool: string[];
   onVoiceChange: (btn: number, voice: string) => void;
+  onLayerVoiceChange: (btn: number, layer: "rightHandVoice2" | "leftHandVoice", voice: string) => void;
+  onLayerToggle: (btn: number, layer: "rightHandVoice2" | "leftHandVoice", enabled: boolean) => void;
   onStyleChange: (btn: number, style: string) => void;
   onVariationChange: (btn: number, variation: string) => void;
   onEffectToggle: (btn: number, effect: string) => void;
@@ -573,24 +611,49 @@ function RegistrationCard({
           </div>
         </div>
 
-        {/* Voice Select */}
-        <div className="space-y-1.5">
-          <span className="text-xs font-mono text-accent">RIGHT 1 VOICE</span>
-          <Select 
-            value={config.rightHandVoice.name} 
-            onValueChange={(val) => onVoiceChange(config.buttonNumber, val)}
-          >
-            <SelectTrigger className="w-full bg-black/40 border-white/10 font-medium font-mono text-sm h-10 focus:ring-accent" data-testid={`select-voice-${config.buttonNumber}`}>
-              <SelectValue placeholder="Select Voice" />
-            </SelectTrigger>
-            <SelectContent className="max-h-[300px]">
-              {catalog?.voices.map(voice => (
-                <SelectItem key={voice.name} value={voice.name} className="font-mono text-sm">
-                  {voice.name} <span className="text-muted-foreground ml-2 text-xs">({voice.category})</span>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+        {/* Voice Layers */}
+        <div className="space-y-3">
+          {/* Right 1 — always on */}
+          <div className="space-y-1.5">
+            <span className="text-xs font-mono text-accent">RIGHT 1 VOICE</span>
+            <Select 
+              value={config.rightHandVoice.name} 
+              onValueChange={(val) => onVoiceChange(config.buttonNumber, val)}
+            >
+              <SelectTrigger className="w-full bg-black/40 border-white/10 font-medium font-mono text-sm h-10 focus:ring-accent" data-testid={`select-voice-${config.buttonNumber}`}>
+                <SelectValue placeholder="Select Voice" />
+              </SelectTrigger>
+              <SelectContent className="max-h-[300px]">
+                {catalog?.voices.map(voice => (
+                  <SelectItem key={voice.name} value={voice.name} className="font-mono text-sm">
+                    {voice.name} <span className="text-muted-foreground ml-2 text-xs">({voice.category})</span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Right 2 — optional layer */}
+          <VoiceLayerControl
+            buttonNumber={config.buttonNumber}
+            layerKey="rightHandVoice2"
+            label="RIGHT 2 VOICE"
+            layer={config.rightHandVoice2}
+            catalog={catalog}
+            onLayerVoiceChange={onLayerVoiceChange}
+            onLayerToggle={onLayerToggle}
+          />
+
+          {/* Left — optional layer */}
+          <VoiceLayerControl
+            buttonNumber={config.buttonNumber}
+            layerKey="leftHandVoice"
+            label="LEFT VOICE"
+            layer={config.leftHandVoice}
+            catalog={catalog}
+            onLayerVoiceChange={onLayerVoiceChange}
+            onLayerToggle={onLayerToggle}
+          />
         </div>
 
         {/* DSP Effects */}
@@ -667,5 +730,70 @@ function RegistrationCard({
 
       </CardContent>
     </Card>
+  );
+}
+
+// Optional voice layer (Right 2 / Left) with an enable toggle and voice picker.
+function VoiceLayerControl({
+  buttonNumber,
+  layerKey,
+  label,
+  layer,
+  catalog,
+  onLayerVoiceChange,
+  onLayerToggle,
+}: {
+  buttonNumber: number;
+  layerKey: "rightHandVoice2" | "leftHandVoice";
+  label: string;
+  layer: VoiceLayer;
+  catalog?: { voices: CatalogEntry[]; styles: CatalogEntry[] };
+  onLayerVoiceChange: (btn: number, layer: "rightHandVoice2" | "leftHandVoice", voice: string) => void;
+  onLayerToggle: (btn: number, layer: "rightHandVoice2" | "leftHandVoice", enabled: boolean) => void;
+}) {
+  return (
+    <div className={`space-y-1.5 transition-opacity ${layer.enabled ? "opacity-100" : "opacity-50"}`}>
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-mono text-accent">{label}</span>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={layer.enabled}
+          aria-label={`Toggle ${label}`}
+          onClick={() => onLayerToggle(buttonNumber, layerKey, !layer.enabled)}
+          data-testid={`layer-toggle-${layerKey}-${buttonNumber}`}
+          className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors ${
+            layer.enabled
+              ? "bg-accent/30 border-accent/50"
+              : "bg-black/40 border-white/10"
+          }`}
+        >
+          <span
+            className={`inline-block h-3.5 w-3.5 transform rounded-full transition-transform ${
+              layer.enabled ? "translate-x-4 bg-accent" : "translate-x-0.5 bg-muted-foreground"
+            }`}
+          />
+        </button>
+      </div>
+      <Select
+        value={layer.voice.name}
+        onValueChange={(val) => onLayerVoiceChange(buttonNumber, layerKey, val)}
+        disabled={!layer.enabled}
+      >
+        <SelectTrigger
+          className="w-full bg-black/40 border-white/10 font-medium font-mono text-sm h-10 focus:ring-accent disabled:cursor-not-allowed"
+          data-testid={`select-layer-${layerKey}-${buttonNumber}`}
+        >
+          <SelectValue placeholder="Select Voice" />
+        </SelectTrigger>
+        <SelectContent className="max-h-[300px]">
+          {catalog?.voices.map(voice => (
+            <SelectItem key={voice.name} value={voice.name} className="font-mono text-sm">
+              {voice.name} <span className="text-muted-foreground ml-2 text-xs">({voice.category})</span>
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
   );
 }

@@ -117,6 +117,19 @@ components:
       required:
         - voices
         - styles
+    VoiceLayer:
+      type: object
+      description: >
+        An optional voice layer (Right 2 or Left) that can be enabled or
+        disabled independently of the always-on Right 1 voice.
+      properties:
+        voice:
+          $ref: "#/components/schemas/CatalogEntry"
+        enabled:
+          type: boolean
+      required:
+        - voice
+        - enabled
     ButtonConfig:
       type: object
       description: A single Yamaha Registration Button configuration (1-4).
@@ -133,6 +146,10 @@ components:
           type: string
         rightHandVoice:
           $ref: "#/components/schemas/CatalogEntry"
+        rightHandVoice2:
+          $ref: "#/components/schemas/VoiceLayer"
+        leftHandVoice:
+          $ref: "#/components/schemas/VoiceLayer"
         effects:
           type: array
           items:
@@ -144,6 +161,8 @@ components:
         - style
         - variation
         - rightHandVoice
+        - rightHandVoice2
+        - leftHandVoice
         - effects
     AudioInput:
       type: object

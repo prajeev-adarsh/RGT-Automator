@@ -66,23 +66,33 @@ function findStyle(catalog: Catalog, name: string): CatalogEntry {
   return match;
 }
 
+interface VoiceLayerRule {
+  voiceName: string;
+  enabled: boolean;
+}
+
 interface MappingRule {
   section: string;
   styleName: string;
   variation: "A" | "B" | "C" | "D";
   voiceName: string;
+  rightHandVoice2: VoiceLayerRule;
+  leftHandVoice: VoiceLayerRule;
   effects: string[];
 }
 
 // Translates each detected song section into a Yamaha Registration button config.
 // Variation A-D escalates with section energy; voice/style/DSP are chosen to suit
-// the musical role of the section.
+// the musical role of the section. Right 1 is always on; Right 2 and Left are
+// optional layers with sensible default voices the performer can toggle.
 const MAPPING_RULES: Record<string, MappingRule> = {
   Intro: {
     section: "Intro",
     styleName: "EpicBallad",
     variation: "A",
     voiceName: "Live! Concert Grand",
+    rightHandVoice2: { voiceName: "Concert Strings", enabled: false },
+    leftHandVoice: { voiceName: "Warm Pad", enabled: true },
     effects: ["Reverb: Concert Hall", "DSP: Soft EQ"],
   },
   Verse: {
@@ -90,6 +100,8 @@ const MAPPING_RULES: Record<string, MappingRule> = {
     styleName: "Cool8Beat",
     variation: "B",
     voiceName: "Stage E.Piano",
+    rightHandVoice2: { voiceName: "Warm Pad", enabled: false },
+    leftHandVoice: { voiceName: "Jazz Organ", enabled: false },
     effects: ["Chorus: Symphonic", "Reverb: Room"],
   },
   Chorus: {
@@ -97,6 +109,8 @@ const MAPPING_RULES: Record<string, MappingRule> = {
     styleName: "PowerRock",
     variation: "C",
     voiceName: "Power Brass",
+    rightHandVoice2: { voiceName: "Live! Strings", enabled: true },
+    leftHandVoice: { voiceName: "Gospel Organ", enabled: false },
     effects: ["DSP: Compressor", "Reverb: Large Hall", "Harmony: On"],
   },
   Solo: {
@@ -104,9 +118,16 @@ const MAPPING_RULES: Record<string, MappingRule> = {
     styleName: "BigBandFast",
     variation: "D",
     voiceName: "Cool! Distortion Lead",
+    rightHandVoice2: { voiceName: "Sweep Pad", enabled: false },
+    leftHandVoice: { voiceName: "Cool! Rotor Organ", enabled: false },
     effects: ["DSP: Amp Simulator", "Delay: Tempo Sync", "Reverb: Plate"],
   },
 };
+
+export interface VoiceLayer {
+  voice: CatalogEntry;
+  enabled: boolean;
+}
 
 export interface ButtonConfig {
   buttonNumber: number;
@@ -115,6 +136,8 @@ export interface ButtonConfig {
   style: CatalogEntry;
   variation: string;
   rightHandVoice: CatalogEntry;
+  rightHandVoice2: VoiceLayer;
+  leftHandVoice: VoiceLayer;
   effects: string[];
 }
 
@@ -149,6 +172,14 @@ export function buildRegistration(filename: string): RegistrationResult {
       style: findStyle(catalog, rule.styleName),
       variation: rule.variation,
       rightHandVoice: findVoice(catalog, rule.voiceName),
+      rightHandVoice2: {
+        voice: findVoice(catalog, rule.rightHandVoice2.voiceName),
+        enabled: rule.rightHandVoice2.enabled,
+      },
+      leftHandVoice: {
+        voice: findVoice(catalog, rule.leftHandVoice.voiceName),
+        enabled: rule.leftHandVoice.enabled,
+      },
       effects: rule.effects,
     };
   });

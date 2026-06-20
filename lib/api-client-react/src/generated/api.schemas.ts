@@ -30,6 +30,15 @@ export interface Catalog {
 }
 
 /**
+ * An optional voice layer (Right 2 or Left) that can be enabled or disabled independently of the always-on Right 1 voice.
+
+ */
+export interface VoiceLayer {
+  voice: CatalogEntry;
+  enabled: boolean;
+}
+
+/**
  * A single Yamaha Registration Button configuration (1-4).
  */
 export interface ButtonConfig {
@@ -39,6 +48,8 @@ export interface ButtonConfig {
   style: CatalogEntry;
   variation: string;
   rightHandVoice: CatalogEntry;
+  rightHandVoice2: VoiceLayer;
+  leftHandVoice: VoiceLayer;
   effects: string[];
 }
 
