@@ -47,6 +47,11 @@ export interface VoiceLayer {
   enabled: boolean;
 }
 
+export interface EffectEntry {
+  name: string;
+  category: string;
+}
+
 export interface ButtonConfig {
   buttonNumber: number;
   sectionName: string;
@@ -222,13 +227,6 @@ export default function Dashboard() {
       b.effects.includes(trimmed) ? b : { ...b, effects: [...b.effects, trimmed] }
     ));
   };
-
-  const effectsPool = useMemo(() => {
-    if (!registrationData) return [] as string[];
-    const set = new Set<string>();
-    registrationData.buttons.forEach(b => b.effects.forEach(e => set.add(e)));
-    return Array.from(set).sort();
-  }, [registrationData]);
 
   const handleExport = () => {
     if (!registrationData) return;
@@ -554,7 +552,6 @@ export default function Dashboard() {
                   key={btn.buttonNumber} 
                   config={btn} 
                   catalog={catalogQuery.data} 
-                  effectsPool={effectsPool}
                   onVoiceChange={handleVoiceChange}
                   onLayerVoiceChange={handleLayerVoiceChange}
                   onLayerToggle={handleLayerToggle}
@@ -597,7 +594,6 @@ function LayerBadge({ label, active, title }: { label: string; active: boolean; 
 function RegistrationCard({ 
   config, 
   catalog, 
-  effectsPool,
   onVoiceChange,
   onLayerVoiceChange,
   onLayerToggle,
@@ -608,8 +604,7 @@ function RegistrationCard({
   delayMs
 }: { 
   config: ButtonConfig; 
-  catalog?: { voices: CatalogEntry[], styles: CatalogEntry[] }; 
-  effectsPool: string[];
+  catalog?: { voices: CatalogEntry[], styles: CatalogEntry[], effects: EffectEntry[] }; 
   onVoiceChange: (btn: number, voice: string) => void;
   onLayerVoiceChange: (btn: number, layer: "rightHandVoice2" | "leftHandVoice", voice: string) => void;
   onLayerToggle: (btn: number, layer: "rightHandVoice2" | "leftHandVoice", enabled: boolean) => void;
@@ -624,6 +619,30 @@ function RegistrationCard({
   const submitNewEffect = () => {
     onAddEffect(config.buttonNumber, newEffect);
     setNewEffect("");
+  };
+
+  // Group the curated effects catalog by type (Reverb / Chorus / DSP / ...),
+  // preserving the order categories first appear in the catalog.
+  const effectGroups = useMemo(() => {
+    const groups = new Map<string, EffectEntry[]>();
+    (catalog?.effects ?? []).forEach((fx) => {
+      const list = groups.get(fx.category) ?? [];
+      list.push(fx);
+      groups.set(fx.category, list);
+    });
+    return Array.from(groups.entries());
+  }, [catalog?.effects]);
+
+  // Curated effect names, so we can tell which active effects are custom (free-text).
+  const catalogEffectNames = useMemo(
+    () => new Set((catalog?.effects ?? []).map((fx) => fx.name)),
+    [catalog?.effects]
+  );
+
+  // Strip the "Type: " prefix for a cleaner label under its group heading.
+  const shortLabel = (name: string) => {
+    const idx = name.indexOf(": ");
+    return idx === -1 ? name : name.slice(idx + 2);
   };
 
   return (
@@ -777,24 +796,42 @@ function RegistrationCard({
             ))}
           </div>
 
-          {/* Toggle from pool of available effects */}
-          {effectsPool.filter(fx => !config.effects.includes(fx)).length > 0 && (
-            <div className="flex flex-wrap gap-1.5 pt-1">
-              {effectsPool.filter(fx => !config.effects.includes(fx)).map(fx => (
-                <button
-                  key={fx}
-                  type="button"
-                  onClick={() => onEffectToggle(config.buttonNumber, fx)}
-                  data-testid={`effect-add-${config.buttonNumber}-${fx}`}
-                  className="text-[10px] font-mono px-1.5 py-0.5 rounded-sm border border-dashed border-white/10 text-muted-foreground/70 hover:text-foreground hover:border-primary/40 transition-colors flex items-center gap-1"
-                >
-                  <Plus className="w-2.5 h-2.5" /> {fx}
-                </button>
+          {/* Curated effects catalog, grouped by type */}
+          {effectGroups.length > 0 && (
+            <div className="space-y-2 pt-1" data-testid={`effects-catalog-${config.buttonNumber}`}>
+              {effectGroups.map(([category, items]) => (
+                <div key={category} className="space-y-1">
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground/70">
+                    {category}
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {items.map(fx => {
+                      const active = config.effects.includes(fx.name);
+                      return (
+                        <button
+                          key={fx.name}
+                          type="button"
+                          onClick={() => onEffectToggle(config.buttonNumber, fx.name)}
+                          aria-pressed={active}
+                          data-testid={`effect-toggle-${config.buttonNumber}-${fx.name}`}
+                          className={`text-[10px] font-mono px-1.5 py-0.5 rounded-sm border transition-colors flex items-center gap-1 ${
+                            active
+                              ? "bg-primary/20 text-primary border-primary/40"
+                              : "border-dashed border-white/10 text-muted-foreground/70 hover:text-foreground hover:border-primary/40"
+                          }`}
+                        >
+                          {active ? <X className="w-2.5 h-2.5" /> : <Plus className="w-2.5 h-2.5" />}
+                          {shortLabel(fx.name)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               ))}
             </div>
           )}
 
-          {/* Add a custom effect */}
+          {/* Add a custom effect (fallback for anything not in the catalog) */}
           <div className="flex items-center gap-1.5 pt-1">
             <Input
               value={newEffect}
@@ -843,7 +880,7 @@ function VoiceLayerControl({
   layerKey: "rightHandVoice2" | "leftHandVoice";
   label: string;
   layer: VoiceLayer;
-  catalog?: { voices: CatalogEntry[]; styles: CatalogEntry[] };
+  catalog?: { voices: CatalogEntry[]; styles: CatalogEntry[]; effects: EffectEntry[] };
   onLayerVoiceChange: (btn: number, layer: "rightHandVoice2" | "leftHandVoice", voice: string) => void;
   onLayerToggle: (btn: number, layer: "rightHandVoice2" | "leftHandVoice", enabled: boolean) => void;
 }) {

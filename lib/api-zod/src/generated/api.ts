@@ -35,7 +35,11 @@ export const GetCatalogResponse = zod.object({
   "msb": zod.number(),
   "lsb": zod.number(),
   "pc": zod.number()
-}).describe('A Yamaha catalog entry with MIDI bank\/program addressing.'))
+}).describe('A Yamaha catalog entry with MIDI bank\/program addressing.')),
+  "effects": zod.array(zod.object({
+  "name": zod.string().describe('Full effect label including its type prefix, e.g. Reverb Concert Hall.'),
+  "category": zod.string().describe('Effect type used for grouping such as Reverb, Chorus, or DSP.')
+}).describe('A curated Yamaha effect\/DSP option, grouped by type.'))
 })
 
 

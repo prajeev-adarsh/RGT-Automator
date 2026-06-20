@@ -24,9 +24,20 @@ export interface CatalogEntry {
   pc: number;
 }
 
+/**
+ * A curated Yamaha effect/DSP option, grouped by type.
+ */
+export interface EffectEntry {
+  /** Full effect label including its type prefix, e.g. Reverb Concert Hall. */
+  name: string;
+  /** Effect type used for grouping such as Reverb, Chorus, or DSP. */
+  category: string;
+}
+
 export interface Catalog {
   voices: CatalogEntry[];
   styles: CatalogEntry[];
+  effects: EffectEntry[];
 }
 
 /**

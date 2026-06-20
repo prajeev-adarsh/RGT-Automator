@@ -6,8 +6,10 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { CatalogEntry } from './catalogEntry';
+import type { EffectEntry } from './effectEntry';
 
 export interface Catalog {
   voices: CatalogEntry[];
   styles: CatalogEntry[];
+  effects: EffectEntry[];
 }

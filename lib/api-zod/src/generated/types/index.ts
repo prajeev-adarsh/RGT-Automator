@@ -10,6 +10,7 @@ export * from './audioAnalysis';
 export * from './buttonConfig';
 export * from './catalog';
 export * from './catalogEntry';
+export * from './effectEntry';
 export * from './error';
 export * from './healthStatus';
 export * from './registrationResult';

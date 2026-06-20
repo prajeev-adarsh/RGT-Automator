@@ -103,6 +103,19 @@ components:
         - msb
         - lsb
         - pc
+    EffectEntry:
+      type: object
+      description: A curated Yamaha effect/DSP option, grouped by type.
+      properties:
+        name:
+          type: string
+          description: Full effect label including its type prefix, e.g. Reverb Concert Hall.
+        category:
+          type: string
+          description: Effect type used for grouping such as Reverb, Chorus, or DSP.
+      required:
+        - name
+        - category
     Catalog:
       type: object
       properties:
@@ -114,9 +127,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CatalogEntry"
+        effects:
+          type: array
+          items:
+            $ref: "#/components/schemas/EffectEntry"
       required:
         - voices
         - styles
+        - effects
     VoiceLayer:
       type: object
       description: >

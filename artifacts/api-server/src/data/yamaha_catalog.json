@@ -37,5 +37,30 @@
     { "name": "PowerRock", "category": "Rock", "msb": 104, "lsb": 17, "pc": 17 },
     { "name": "BigBandFast", "category": "Swing", "msb": 104, "lsb": 24, "pc": 24 },
     { "name": "FunkPop", "category": "Funk", "msb": 104, "lsb": 32, "pc": 32 }
+  ],
+  "effects": [
+    { "name": "Reverb: Concert Hall", "category": "Reverb" },
+    { "name": "Reverb: Large Hall", "category": "Reverb" },
+    { "name": "Reverb: Room", "category": "Reverb" },
+    { "name": "Reverb: Plate", "category": "Reverb" },
+    { "name": "Reverb: Stage", "category": "Reverb" },
+    { "name": "Reverb: Cathedral", "category": "Reverb" },
+    { "name": "Chorus: Symphonic", "category": "Chorus" },
+    { "name": "Chorus: Ensemble", "category": "Chorus" },
+    { "name": "Chorus: Celeste", "category": "Chorus" },
+    { "name": "Chorus: Flanger", "category": "Chorus" },
+    { "name": "DSP: Compressor", "category": "DSP" },
+    { "name": "DSP: Soft EQ", "category": "DSP" },
+    { "name": "DSP: Amp Simulator", "category": "DSP" },
+    { "name": "DSP: Distortion", "category": "DSP" },
+    { "name": "DSP: Auto Wah", "category": "DSP" },
+    { "name": "DSP: Rotary Speaker", "category": "DSP" },
+    { "name": "Delay: Tempo Sync", "category": "Delay" },
+    { "name": "Delay: Cross", "category": "Delay" },
+    { "name": "Delay: Analog", "category": "Delay" },
+    { "name": "Harmony: On", "category": "Harmony" },
+    { "name": "Harmony: Duet", "category": "Harmony" },
+    { "name": "Harmony: Trio", "category": "Harmony" },
+    { "name": "Harmony: Block", "category": "Harmony" }
   ]
 }

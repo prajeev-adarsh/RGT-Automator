@@ -15,9 +15,15 @@ export interface CatalogEntry {
   pc: number;
 }
 
+export interface EffectEntry {
+  name: string;
+  category: string;
+}
+
 export interface Catalog {
   voices: CatalogEntry[];
   styles: CatalogEntry[];
+  effects: EffectEntry[];
 }
 
 let catalogCache: Catalog | null = null;
