@@ -1,11 +1,36 @@
-import React, { useState, useRef, useCallback, useMemo } from "react";
+import React, { useState, useRef, useCallback, useMemo, useEffect } from "react";
 import { useProcessAudio, useGetCatalog } from "@workspace/api-client-react";
-import { Upload, Activity, Cpu, Music, RefreshCw, Download, Settings2, ShieldCheck, Plus, X } from "lucide-react";
-import { Input } from "@/components/ui/input";
+import { Upload, Activity, Cpu, Music, RefreshCw, Download, Settings2, ShieldCheck, Plus, X, Save, FolderOpen, Trash2, FileUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { useToast } from "@/hooks/use-toast";
+import {
+  loadSetups,
+  saveSetup,
+  deleteSetup,
+  isRegistrationResult,
+  type SavedSetup,
+} from "@/lib/savedSetups";
 
 // Local types reflecting the prompt
 export interface CatalogEntry {
@@ -37,10 +62,21 @@ export default function Dashboard() {
   const [isDragging, setIsDragging] = useState(false);
   const [registrationData, setRegistrationData] = useState<RegistrationResult | null>(null);
 
+  const [savedSetups, setSavedSetups] = useState<SavedSetup[]>([]);
+  const [isSaveDialogOpen, setIsSaveDialogOpen] = useState(false);
+  const [setupName, setSetupName] = useState("");
+
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const importInputRef = useRef<HTMLInputElement>(null);
+
+  const { toast } = useToast();
 
   const catalogQuery = useGetCatalog();
   const processAudioMutation = useProcessAudio();
+
+  useEffect(() => {
+    setSavedSetups(loadSetups());
+  }, []);
 
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
@@ -149,6 +185,80 @@ export default function Dashboard() {
     processAudioMutation.reset();
   };
 
+  const openSaveDialog = () => {
+    if (!registrationData) return;
+    setSetupName(registrationData.songTitle);
+    setIsSaveDialogOpen(true);
+  };
+
+  const handleSaveSetup = () => {
+    if (!registrationData) return;
+    const name = setupName.trim();
+    if (!name) return;
+    const updated = saveSetup(name, registrationData);
+    setSavedSetups(updated);
+    setIsSaveDialogOpen(false);
+    toast({
+      title: "Setup saved",
+      description: `"${name}" is stored and will survive a refresh.`,
+    });
+  };
+
+  const handleLoadSetup = (setup: SavedSetup) => {
+    setRegistrationData(setup.registration);
+    setUploadedFile(null);
+    processAudioMutation.reset();
+    toast({
+      title: "Setup loaded",
+      description: `Restored "${setup.name}".`,
+    });
+  };
+
+  const handleDeleteSetup = (setup: SavedSetup) => {
+    const updated = deleteSetup(setup.id);
+    setSavedSetups(updated);
+    toast({
+      title: "Setup deleted",
+      description: `Removed "${setup.name}".`,
+    });
+  };
+
+  const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result));
+        if (!isRegistrationResult(parsed)) {
+          throw new Error("Unrecognized file format");
+        }
+        setRegistrationData(parsed);
+        setUploadedFile(null);
+        processAudioMutation.reset();
+        toast({
+          title: "Configuration imported",
+          description: `Loaded "${parsed.songTitle}" from ${file.name}.`,
+        });
+      } catch {
+        toast({
+          variant: "destructive",
+          title: "Import failed",
+          description: "That file isn't a valid song_data.rgt configuration.",
+        });
+      }
+    };
+    reader.onerror = () => {
+      toast({
+        variant: "destructive",
+        title: "Import failed",
+        description: "Could not read the selected file.",
+      });
+    };
+    reader.readAsText(file);
+  };
+
   const isAnalyzing = processAudioMutation.isPending || (processAudioMutation.isSuccess && !registrationData);
 
   return (
@@ -164,19 +274,128 @@ export default function Dashboard() {
             <p className="text-xs text-muted-foreground font-mono">YAMAHA REGISTRATION MATRIX</p>
           </div>
         </div>
-        {registrationData && (
-          <div className="flex items-center gap-4">
-            <Button variant="outline" size="sm" onClick={handleReset} className="font-mono text-xs" data-testid="button-reset">
-              <RefreshCw className="w-4 h-4 mr-2" />
-              RESET
-            </Button>
-            <Button onClick={handleExport} size="sm" className="font-mono text-xs glow-primary" data-testid="button-export">
-              <Download className="w-4 h-4 mr-2" />
-              EXPORT .RGT
-            </Button>
-          </div>
-        )}
+        <div className="flex items-center gap-2 md:gap-3">
+          <input
+            type="file"
+            ref={importInputRef}
+            className="hidden"
+            accept=".rgt,application/json"
+            onChange={handleImportFile}
+            data-testid="input-import"
+          />
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="sm" className="font-mono text-xs" data-testid="button-load">
+                <FolderOpen className="w-4 h-4 mr-2" />
+                LOAD
+                {savedSetups.length > 0 && (
+                  <Badge variant="secondary" className="ml-2 px-1.5 py-0 text-[10px] font-mono">
+                    {savedSetups.length}
+                  </Badge>
+                )}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-72">
+              <DropdownMenuLabel className="font-mono text-xs">SAVED SETUPS</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              {savedSetups.length === 0 ? (
+                <div className="px-2 py-3 text-xs text-muted-foreground font-mono" data-testid="text-no-setups">
+                  No saved setups yet.
+                </div>
+              ) : (
+                savedSetups.map((setup) => (
+                  <DropdownMenuItem
+                    key={setup.id}
+                    onSelect={() => handleLoadSetup(setup)}
+                    className="flex items-center justify-between gap-2 cursor-pointer"
+                    data-testid={`item-setup-${setup.id}`}
+                  >
+                    <div className="flex flex-col min-w-0">
+                      <span className="truncate font-medium text-sm">{setup.name}</span>
+                      <span className="text-[10px] text-muted-foreground font-mono">
+                        {new Date(setup.savedAt).toLocaleString()}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      className="shrink-0 text-muted-foreground hover:text-destructive transition-colors p-1"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        handleDeleteSetup(setup);
+                      }}
+                      aria-label={`Delete ${setup.name}`}
+                      data-testid={`button-delete-${setup.id}`}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </DropdownMenuItem>
+                ))
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => importInputRef.current?.click()}
+            className="font-mono text-xs"
+            data-testid="button-import"
+          >
+            <FileUp className="w-4 h-4 mr-2" />
+            IMPORT
+          </Button>
+          {registrationData && (
+            <>
+              <Button variant="outline" size="sm" onClick={openSaveDialog} className="font-mono text-xs" data-testid="button-save">
+                <Save className="w-4 h-4 mr-2" />
+                SAVE
+              </Button>
+              <Button variant="outline" size="sm" onClick={handleReset} className="font-mono text-xs" data-testid="button-reset">
+                <RefreshCw className="w-4 h-4 mr-2" />
+                RESET
+              </Button>
+              <Button onClick={handleExport} size="sm" className="font-mono text-xs glow-primary" data-testid="button-export">
+                <Download className="w-4 h-4 mr-2" />
+                EXPORT .RGT
+              </Button>
+            </>
+          )}
+        </div>
       </header>
+
+      <Dialog open={isSaveDialogOpen} onOpenChange={setIsSaveDialogOpen}>
+        <DialogContent data-testid="dialog-save">
+          <DialogHeader>
+            <DialogTitle>Save registration setup</DialogTitle>
+            <DialogDescription>
+              Give this 4-button configuration a name so you can reload it later. Saving over an existing name overwrites it.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 py-2">
+            <Label htmlFor="setup-name" className="font-mono text-xs">SETUP NAME</Label>
+            <Input
+              id="setup-name"
+              value={setupName}
+              onChange={(e) => setSetupName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") handleSaveSetup();
+              }}
+              placeholder="e.g. Saturday Gig - Set 1"
+              autoFocus
+              data-testid="input-setup-name"
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsSaveDialogOpen(false)} data-testid="button-cancel-save">
+              Cancel
+            </Button>
+            <Button onClick={handleSaveSetup} disabled={!setupName.trim()} className="glow-primary" data-testid="button-confirm-save">
+              <Save className="w-4 h-4 mr-2" />
+              Save Setup
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Main Content Area */}
       <main className="w-full max-w-6xl flex-1 flex flex-col">
