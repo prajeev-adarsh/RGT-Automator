@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "a11PuW_0deezwddGtaQp8"
+uri = "file://attached_assets/AGENT_NAMETEST_rgt.zip"
+type = "unspecified"
+title = "PSR-SX900 rename test (.rgt inside zip)"
