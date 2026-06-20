@@ -1,0 +1,57 @@
+Role: You are a Senior Full-Stack Audio/MIDI Engineer and React Developer. Your objective is to build a web-based utility tool named RGT-Automator.
+Framework: React (Frontend) and Node.js/Express or Python/Flask (Backend) — use whichever allows for the fastest, cleanest single-page application setup in this Replit environment.
+
+1. Product Overview & Problem Statement
+Live keyboardists using Yamaha arranger workstations (like the PSR-SX or Genos series) spend hours manually programming "Registration Banks" (.rgt files). These banks save exact keyboard configurations (styles, voices, tempo, effects) across 8 memory buttons so a musician can switch sounds seamlessly during a complex song.
+
+The Solution: RGT-Automator takes an audio file (e.g., a pop song), analyzes its structural and emotional data, and automatically maps it into a 4-button Yamaha Registration configuration. The user can visually edit this configuration in the browser and export the data.
+
+2. The Hackathon Constraint (Mock Data Strategy)
+Because this is a 24-hour hackathon prototype, we will mock the heavy AI audio processing APIs (Cyanite, Musixmatch, LALAL.AI) to ensure the app works instantly during the judging phase without requiring live API keys.
+
+When a user uploads an audio file, immediately bypass real audio analysis and return a pre-configured JSON payload simulating a 4-part song structure (Intro, Verse, Chorus, Solo).
+
+3. Data Architecture: The Yamaha Mapping Dictionary
+Create an internal JSON lookup file (yamaha_catalog.json) that maps generic musical terms to exact Yamaha hardware MIDI values. Include the following dummy data for the prototype:
+
+JSON
+{
+  "styles": {
+    "acoustic_ballad": { "name": "70sRockBallad", "msb": 0, "lsb": 0, "pc": 105 },
+    "rock_heavy": { "name": "HardRock", "msb": 0, "lsb": 0, "pc": 112 }
+  },
+  "voices": {
+    "piano_clean": { "name": "Concert Grand", "msb": 0, "lsb": 122, "pc": 1 },
+    "guitar_dist": { "name": "DistortionLead", "msb": 0, "lsb": 117, "pc": 31 },
+    "brass_punchy": { "name": "PopBrass", "msb": 0, "lsb": 115, "pc": 62 }
+  }
+}
+4. The Processing Pipeline (Backend Logic)
+When the mock AI data triggers, run a translation function that maps the song sections to the 4 Registration Memory buttons:
+
+Button 1 (Intro): Low energy -> maps to acoustic_ballad style, Variation Main A. Right Hand Voice: piano_clean.
+
+Button 2 (Verse): Medium energy -> maps to acoustic_ballad style, Variation Main B. Right Hand Voice: piano_clean.
+
+Button 3 (Chorus): High energy -> maps to rock_heavy style, Variation Main C. Right Hand Voice: brass_punchy.
+
+Button 4 (Solo): Peak energy -> maps to rock_heavy style, Variation Main D. Right Hand Voice: guitar_dist, DSP: Overdrive.
+
+5. User Interface (UI) Specifications
+Build a clean, modern, dark-mode React interface.
+
+Top Header: App Title ("RGT-Automator") and a file upload drag-and-drop zone.
+
+The Dashboard: Once a file is "processed," display 4 large interactive Cards representing Registration Buttons 1 through 4.
+
+Card Details: Each card must display the AI-extracted Section Name (e.g., Intro), the mapped Style, the mapped Right-Hand Voice, and active Effects.
+
+Interactivity: Allow the user to click a dropdown on the Right-Hand Voice to manually change it (e.g., swapping piano_clean to brass_punchy).
+
+Export Button: A prominent "Export Registration Data" button at the bottom.
+
+6. Export Functionality (.RGT Generation)
+Yamaha .rgt files are proprietary binaries. For this hackathon MVP, the export button should compile the user's final 4-button configuration into a highly structured .json file, but dynamically force the file extension to download as song_data.rgt to prove the data packaging pipeline works for the judges.
+
+7. Immediate Execution
+Please initialize the Replit workspace, scaffold the frontend and backend folders, and generate the yamaha_catalog.json and the main UI dashboard immediately. Do not ask for permission; begin writing the codebase.
