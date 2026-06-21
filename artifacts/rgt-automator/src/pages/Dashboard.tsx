@@ -649,12 +649,12 @@ export default function Dashboard() {
       {/* Header */}
       <header className="w-full max-w-6xl flex items-center justify-between mb-8 pb-4 border-b border-border/50">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded bg-primary/10 border border-primary/30 flex items-center justify-center glow-primary">
+          <div className="w-10 h-10 rounded bg-primary/10 border border-primary/30 flex items-center justify-center ">
             <Settings2 className="w-5 h-5 text-primary" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-white m-0 leading-tight">RGT-Automator</h1>
-            <p className="text-xs text-muted-foreground font-mono">YAMAHA REGISTRATION MATRIX</p>
+            <h1 className="text-2xl font-bold tracking-tight text-foreground m-0 leading-tight">RGT-Automator</h1>
+            <p className="text-xs text-muted-foreground">Song to keyboard registrations</p>
           </div>
         </div>
         <div className="flex items-center gap-2 md:gap-3">
@@ -737,7 +737,7 @@ export default function Dashboard() {
                 <RefreshCw className="w-4 h-4 mr-2" />
                 RESET
               </Button>
-              <Button onClick={openExportDialog} size="sm" className="font-mono text-xs glow-primary" data-testid="button-export-keyboard">
+              <Button onClick={openExportDialog} size="sm" className="font-mono text-xs " data-testid="button-export-keyboard">
                 <Piano className="w-4 h-4 mr-2" />
                 EXPORT TO KEYBOARD
               </Button>
@@ -772,7 +772,7 @@ export default function Dashboard() {
             <Button variant="outline" onClick={() => setIsSaveDialogOpen(false)} data-testid="button-cancel-save">
               Cancel
             </Button>
-            <Button onClick={handleSaveSetup} disabled={!setupName.trim()} className="glow-primary" data-testid="button-confirm-save">
+            <Button onClick={handleSaveSetup} disabled={!setupName.trim()} className="" data-testid="button-confirm-save">
               <Save className="w-4 h-4 mr-2" />
               Save Setup
             </Button>
@@ -843,7 +843,7 @@ export default function Dashboard() {
                     <Button
                       onClick={() => templateInputRef.current?.click()}
                       disabled={parseTemplateMutation.isPending}
-                      className="font-mono glow-primary"
+                      className="font-mono "
                       data-testid="button-upload-template"
                     >
                       <FileUp className="w-4 h-4 mr-2" />
@@ -1069,7 +1069,7 @@ export default function Dashboard() {
             <Button
               onClick={handleRealExport}
               disabled={!templateData || buildTemplateMutation.isPending}
-              className="glow-primary"
+              className=""
               data-testid="button-download-rgt"
             >
               <Download className="w-4 h-4 mr-2" />
@@ -1084,7 +1084,7 @@ export default function Dashboard() {
         {!uploadedFile && !isAnalyzing && (
           <div 
             className={`flex-1 flex flex-col items-center justify-center border-2 border-dashed rounded-xl transition-all duration-200 p-12 text-center synth-panel ${
-              isDragging ? "border-primary bg-primary/5 scale-[1.01]" : "border-border/50 hover:border-primary/30 hover:bg-white/[0.02]"
+              isDragging ? "border-primary bg-primary/5 scale-[1.01]" : "border-border/50 hover:border-primary/30 hover:bg-muted/60"
             }`}
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
@@ -1094,9 +1094,9 @@ export default function Dashboard() {
             <div className="w-20 h-20 rounded-full bg-secondary flex items-center justify-center mb-6 shadow-inner">
               <Upload className={`w-8 h-8 ${isDragging ? "text-primary animate-bounce" : "text-muted-foreground"}`} />
             </div>
-            <h2 className="text-xl font-semibold mb-2">Initialize Analysis Sequence</h2>
-            <p className="text-muted-foreground max-w-md mb-8">
-              Drop your backing track or reference audio here. The neural matrix will extract structure and map suitable styles and voices.
+            <h2 className="text-2xl font-semibold mb-2 tracking-tight">Upload a song to start</h2>
+            <p className="text-muted-foreground max-w-md mb-8 leading-relaxed">
+              Drop a backing track or reference audio here, or browse for a file. We'll read its tempo, key and sections, then suggest matching styles and voices.
             </p>
             <input 
               type="file" 
@@ -1106,7 +1106,7 @@ export default function Dashboard() {
               onChange={handleFileChange}
               data-testid="input-file"
             />
-            <Button size="lg" onClick={() => fileInputRef.current?.click()} className="font-mono glow-primary">
+            <Button size="lg" onClick={() => fileInputRef.current?.click()} className="font-mono ">
               <Music className="w-4 h-4 mr-2" />
               BROWSE AUDIO FILE
             </Button>
@@ -1120,8 +1120,8 @@ export default function Dashboard() {
               <div className="absolute inset-4 border-4 border-accent/40 rounded-full animate-spin" style={{ animationDirection: 'reverse', animationDuration: '4s' }}></div>
               <Activity className="w-12 h-12 text-primary animate-pulse" />
             </div>
-            <h3 className="text-xl font-mono font-bold text-white mb-2 tracking-widest uppercase">Analyzing Structure</h3>
-            <p className="text-primary font-mono text-sm">Extracting tempo, key, and section boundaries...</p>
+            <h3 className="text-xl font-semibold text-foreground mb-2 tracking-tight">Analyzing your song</h3>
+            <p className="text-muted-foreground text-sm">Reading tempo, key, and section boundaries…</p>
             <div className="w-64 h-1 bg-secondary mt-8 rounded overflow-hidden">
               <div className="h-full bg-primary animate-in fade-in slide-in-from-left-full duration-1000 repeat-infinite"></div>
             </div>
@@ -1216,7 +1216,7 @@ function LayerBadge({ label, active, title }: { label: string; active: boolean; 
       className={`px-1.5 py-0.5 rounded-sm text-[10px] font-mono font-bold border leading-none transition-colors ${
         active
           ? "bg-accent/20 text-accent border-accent/50"
-          : "bg-black/40 text-muted-foreground/50 border-white/10"
+          : "bg-muted text-muted-foreground/50 border-border"
       }`}
     >
       {label}
@@ -1297,7 +1297,7 @@ function RegistrationCard({
       <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-primary/50 to-primary opacity-50 group-hover:opacity-100 transition-opacity"></div>
       
       <CardHeader className="pb-2 pt-6 relative">
-        <div className="absolute top-4 right-4 text-6xl font-black font-mono text-muted/20 select-none pointer-events-none">
+        <div className="absolute top-4 right-4 text-6xl font-black font-mono text-foreground/[0.06] select-none pointer-events-none">
           {config.buttonNumber}
         </div>
         <CardTitle className="flex items-center justify-between gap-2 z-10 relative">
@@ -1322,19 +1322,19 @@ function RegistrationCard({
           </div>
         </CardTitle>
         <div className="mt-2 z-10 relative">
-          <h3 className="text-2xl font-bold uppercase tracking-wide text-white">{config.sectionName}</h3>
+          <h3 className="text-2xl font-bold uppercase tracking-wide text-foreground">{config.sectionName}</h3>
         </div>
       </CardHeader>
       <CardContent className="space-y-6 relative z-10">
         
         {/* Style + Variation */}
-        <div className="space-y-2 p-3 rounded bg-black/40 border border-white/5">
+        <div className="space-y-2 p-3 rounded bg-muted border border-border">
           <span className="text-xs font-mono text-muted-foreground">STYLE</span>
           <Select 
             value={config.style.name} 
             onValueChange={(val) => onStyleChange(config.buttonNumber, val)}
           >
-            <SelectTrigger className="w-full bg-black/40 border-white/10 font-medium font-mono text-sm h-9 focus:ring-primary" data-testid={`select-style-${config.buttonNumber}`}>
+            <SelectTrigger className="w-full bg-muted border-border font-medium font-mono text-sm h-9 focus:ring-primary" data-testid={`select-style-${config.buttonNumber}`}>
               <SelectValue placeholder="Select Style" />
             </SelectTrigger>
             <SelectContent className="max-h-[300px]">
@@ -1358,7 +1358,7 @@ function RegistrationCard({
                   className={`w-7 h-7 rounded text-xs font-mono font-bold border transition-colors ${
                     config.variation === v
                       ? "bg-primary/20 text-primary border-primary/40"
-                      : "bg-black/40 text-muted-foreground border-white/10 hover:border-primary/30"
+                      : "bg-muted text-muted-foreground border-border hover:border-primary/30"
                   }`}
                 >
                   {v}
@@ -1377,7 +1377,7 @@ function RegistrationCard({
               value={config.rightHandVoice.name} 
               onValueChange={(val) => onVoiceChange(config.buttonNumber, val)}
             >
-              <SelectTrigger className="w-full bg-black/40 border-white/10 font-medium font-mono text-sm h-10 focus:ring-accent" data-testid={`select-voice-${config.buttonNumber}`}>
+              <SelectTrigger className="w-full bg-muted border-border font-medium font-mono text-sm h-10 focus:ring-accent" data-testid={`select-voice-${config.buttonNumber}`}>
                 <SelectValue placeholder="Select Voice" />
               </SelectTrigger>
               <SelectContent className="max-h-[300px]">
@@ -1470,7 +1470,7 @@ function RegistrationCard({
                           className={`text-[10px] font-mono px-1.5 py-0.5 rounded-sm border transition-colors flex items-center gap-1 ${
                             active
                               ? "bg-primary/20 text-primary border-primary/40"
-                              : "border-dashed border-white/10 text-muted-foreground/70 hover:text-foreground hover:border-primary/40"
+                              : "border-dashed border-border text-muted-foreground/70 hover:text-foreground hover:border-primary/40"
                           }`}
                         >
                           {active ? <X className="w-2.5 h-2.5" /> : <Plus className="w-2.5 h-2.5" />}
@@ -1497,7 +1497,7 @@ function RegistrationCard({
               }}
               placeholder="Add custom effect..."
               data-testid={`effect-input-${config.buttonNumber}`}
-              className="h-8 bg-black/40 border-white/10 font-mono text-xs"
+              className="h-8 bg-muted border-border font-mono text-xs"
             />
             <Button
               type="button"
@@ -1555,7 +1555,7 @@ function VoiceLayerControl({
           className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors ${
             layer.enabled
               ? "bg-accent/30 border-accent/50"
-              : "bg-black/40 border-white/10"
+              : "bg-muted border-border"
           }`}
         >
           <span
@@ -1571,7 +1571,7 @@ function VoiceLayerControl({
         disabled={!layer.enabled}
       >
         <SelectTrigger
-          className="w-full bg-black/40 border-white/10 font-medium font-mono text-sm h-10 focus:ring-accent disabled:cursor-not-allowed"
+          className="w-full bg-muted border-border font-medium font-mono text-sm h-10 focus:ring-accent disabled:cursor-not-allowed"
           data-testid={`select-layer-${layerKey}-${buttonNumber}`}
         >
           <SelectValue placeholder="Select Voice" />
@@ -1649,7 +1649,7 @@ function VoiceLevelControls({
             onClick={() => onOctaveChange(safeOctave - 1)}
             aria-label="Octave down"
             data-testid={`octave-down-${idPrefix}`}
-            className="h-6 w-6 rounded border border-white/10 bg-black/40 text-sm font-mono text-muted-foreground hover:border-accent/40 hover:text-accent disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center justify-center"
+            className="h-6 w-6 rounded border border-border bg-muted text-sm font-mono text-muted-foreground hover:border-accent/40 hover:text-accent disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center justify-center"
           >
             −
           </button>
@@ -1665,7 +1665,7 @@ function VoiceLevelControls({
             onClick={() => onOctaveChange(safeOctave + 1)}
             aria-label="Octave up"
             data-testid={`octave-up-${idPrefix}`}
-            className="h-6 w-6 rounded border border-white/10 bg-black/40 text-sm font-mono text-muted-foreground hover:border-accent/40 hover:text-accent disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center justify-center"
+            className="h-6 w-6 rounded border border-border bg-muted text-sm font-mono text-muted-foreground hover:border-accent/40 hover:text-accent disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center justify-center"
           >
             +
           </button>

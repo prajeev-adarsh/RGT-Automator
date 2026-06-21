@@ -372,7 +372,7 @@ export default function BankEditor() {
             <Layers className="w-5 h-5 text-primary" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-white m-0 leading-tight">
+            <h1 className="text-2xl font-bold tracking-tight text-foreground m-0 leading-tight">
               Bank Editor
             </h1>
             <p className="text-xs text-muted-foreground font-mono">
@@ -396,7 +396,7 @@ export default function BankEditor() {
             <Button
               onClick={() => uploadRef.current?.click()}
               disabled={parseTemplateMutation.isPending}
-              className="font-mono glow-primary"
+              className="font-mono "
               data-testid="button-editor-upload"
             >
               {parseTemplateMutation.isPending ? (
@@ -525,7 +525,7 @@ export default function BankEditor() {
                           return (
                           <div
                             key={slot.index}
-                            className="rounded border border-border/60 bg-black/30 p-2.5 space-y-2"
+                            className="rounded border border-border/60 bg-muted p-2.5 space-y-2"
                             data-testid={`inspect-slot-${bank.id}-${slot.index}`}
                           >
                             <div className="flex items-center gap-2">
@@ -641,7 +641,7 @@ export default function BankEditor() {
                 <Button
                   onClick={() => void handleExport()}
                   disabled={!baseBank || composeMutation.isPending}
-                  className="font-mono glow-primary"
+                  className="font-mono "
                   data-testid="button-export-composed"
                 >
                   {composeMutation.isPending ? (

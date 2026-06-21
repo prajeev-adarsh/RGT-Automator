@@ -50,49 +50,49 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
-/* Base forced to dark synth theme */
+/* Base bright minimal theme */
 :root, .dark {
-  --background: 240 10% 4%;
-  --foreground: 0 0% 98%;
-  --border: 240 10% 15%;
+  --background: 0 0% 98%;
+  --foreground: 240 10% 10%;
+  --border: 240 10% 90%;
   
-  --card: 240 10% 6%;
-  --card-foreground: 0 0% 98%;
-  --card-border: 240 10% 15%;
+  --card: 0 0% 100%;
+  --card-foreground: 240 10% 10%;
+  --card-border: 240 10% 90%;
   
-  --popover: 240 10% 6%;
-  --popover-foreground: 0 0% 98%;
-  --popover-border: 240 10% 15%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 240 10% 10%;
+  --popover-border: 240 10% 90%;
   
-  --primary: 188 86% 53%; /* Synth Cyan */
-  --primary-foreground: 240 10% 4%;
-  --primary-border: hsl(188 86% 40%);
+  --primary: 230 75% 55%; /* Royal Blue / Indigo */
+  --primary-foreground: 0 0% 100%;
+  --primary-border: hsl(230 75% 45%);
   
-  --secondary: 240 10% 12%;
-  --secondary-foreground: 0 0% 98%;
-  --secondary-border: hsl(240 10% 20%);
+  --secondary: 240 10% 96%;
+  --secondary-foreground: 240 10% 10%;
+  --secondary-border: hsl(240 10% 85%);
   
-  --muted: 240 10% 12%;
-  --muted-foreground: 240 5% 65%;
-  --muted-border: hsl(240 10% 20%);
+  --muted: 240 10% 96%;
+  --muted-foreground: 240 5% 45%;
+  --muted-border: hsl(240 10% 85%);
   
-  --accent: 35 100% 55%; /* Synth Amber */
-  --accent-foreground: 240 10% 4%;
-  --accent-border: hsl(35 100% 45%);
+  --accent: 230 75% 55%;
+  --accent-foreground: 0 0% 100%;
+  --accent-border: hsl(230 75% 45%);
   
   --destructive: 0 84% 60%;
-  --destructive-foreground: 0 0% 98%;
+  --destructive-foreground: 0 0% 100%;
   --destructive-border: hsl(0 84% 45%);
   
-  --input: 240 10% 15%;
-  --ring: 188 86% 53%;
+  --input: 240 10% 90%;
+  --ring: 230 75% 55%;
   
   --app-font-sans: 'Inter', sans-serif;
   --app-font-mono: 'Space Mono', monospace;
   --radius: 0.5rem;
 
-  --elevate-1: rgba(255,255,255, .04);
-  --elevate-2: rgba(255,255,255, .09);
+  --elevate-1: rgba(0,0,0, .04);
+  --elevate-2: rgba(0,0,0, .08);
 }
 
 @layer base {
@@ -105,16 +105,10 @@
   }
 }
 
-/* Custom utility for synth glow */
 @layer utilities {
-  .glow-primary {
-    box-shadow: 0 0 15px -3px hsl(var(--primary) / 0.5);
-  }
-  .glow-accent {
-    box-shadow: 0 0 15px -3px hsl(var(--accent) / 0.5);
-  }
   .synth-panel {
-    background: linear-gradient(180deg, hsl(var(--card)) 0%, hsl(var(--background)) 100%);
-    border-top: 1px solid hsl(var(--border) / 0.8);
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border));
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
   }
 }

@@ -52,7 +52,7 @@ export function VoicePlayButton({
       aria-label={playing ? `Stop ${voiceName}` : `Play ${voiceName}`}
       data-testid={testId}
       className={cn(
-        "flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border bg-black/30 text-muted-foreground hover:text-foreground hover:border-primary/40 transition-colors",
+        "flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border bg-muted text-muted-foreground hover:text-foreground hover:border-primary/40 transition-colors",
         className,
       )}
     >
