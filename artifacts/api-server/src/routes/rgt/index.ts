@@ -26,6 +26,16 @@ import {
 
 const PART_NAMES: PartName[] = ["R1", "R2", "R3", "L"];
 
+const MAX_RGT_BYTES = 512 * 1024; // 512 KiB decoded limit per bank (matches parser limit)
+
+function decodeRgtBase64(b64: string, label: string): Buffer {
+  const buf = Buffer.from(b64, "base64");
+  if (buf.length > MAX_RGT_BYTES) {
+    throw new Error(`${label} exceeds maximum allowed size (1 MiB).`);
+  }
+  return buf;
+}
+
 function emptyPartMap(): Record<PartName, Map<string, CapturedVoice>> {
   return { R1: new Map(), R2: new Map(), R3: new Map(), L: new Map() };
 }
@@ -56,7 +66,7 @@ router.post("/template/parse", (req, res): void => {
     return;
   }
   try {
-    const buf = Buffer.from(parsed.data.dataBase64, "base64");
+    const buf = decodeRgtBase64(parsed.data.dataBase64, "Bank");
     const file = parseRgt(buf);
     res.json({
       registrations: describeRegistrations(file),
@@ -104,7 +114,7 @@ router.post("/template/build", (req, res): void => {
     return;
   }
   try {
-    const buf = Buffer.from(parsed.data.templateBase64, "base64");
+    const buf = decodeRgtBase64(parsed.data.templateBase64, "Template bank");
     const file = parseRgt(buf);
     const palette = extractPalette(file);
     // One lookup map per part so we only transplant a voice into the part it
@@ -157,7 +167,7 @@ router.post("/template/compose", (req, res): void => {
   try {
     // Start from the base bank — it provides the 8-slot skeleton plus all
     // styles, splits and effects that should carry over untouched.
-    const base = parseRgt(Buffer.from(parsed.data.baseBase64, "base64"));
+    const base = parseRgt(decodeRgtBase64(parsed.data.baseBase64, "Base bank"));
 
     // Capture each source bank's voices, keyed by id then part then name, so a
     // voice can only be transplanted into the same part it was captured from.
@@ -166,7 +176,7 @@ router.post("/template/compose", (req, res): void => {
       Record<PartName, Map<string, CapturedVoice>>
     >();
     for (const src of parsed.data.sources) {
-      const file = parseRgt(Buffer.from(src.dataBase64, "base64"));
+      const file = parseRgt(decodeRgtBase64(src.dataBase64, `Source bank "${src.id}"`));
       const byPart = emptyPartMap();
       for (const v of extractPalette(file)) {
         byPart[v.part].set(v.voiceName, v);
