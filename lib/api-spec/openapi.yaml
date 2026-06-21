@@ -95,6 +95,29 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /template/default:
+    get:
+      operationId: getDefaultTemplate
+      tags: [rgt]
+      summary: Get the built-in default registration bank
+      description: >
+        Returns the genuine, clean registration bank bundled with the app so the
+        user can export to the keyboard without uploading their own template. The
+        response includes the bank as base64 plus its parsed slots and palette,
+        ready to be patched by /template/build.
+      responses:
+        "200":
+          description: The bundled default registration bank
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DefaultTemplateResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /template/build:
     post:
       operationId: buildTemplate
@@ -403,6 +426,29 @@ components:
           items:
             $ref: "#/components/schemas/PaletteVoice"
       required:
+        - registrations
+        - palette
+    DefaultTemplateResponse:
+      type: object
+      description: >
+        The bundled default registration bank as base64 plus its parsed slots
+        and voice palette.
+      properties:
+        filename:
+          type: string
+        dataBase64:
+          type: string
+        registrations:
+          type: array
+          items:
+            $ref: "#/components/schemas/RegInfo"
+        palette:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaletteVoice"
+      required:
+        - filename
+        - dataBase64
         - registrations
         - palette
     SlotAssignment:

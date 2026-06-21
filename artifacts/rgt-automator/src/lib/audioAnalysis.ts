@@ -27,7 +27,16 @@ export interface AudioAnalysis {
 const FFT_SIZE = 2048;
 const HOP = 1024;
 const TARGET_SR = 22050;
-const SECTION_COUNT = 4;
+// The PSR-SX900 has 8 registration buttons per bank. We map each detected song
+// section to one button, so the section count is bounded to [2, 8].
+const MIN_SECTIONS = 2;
+const MAX_SECTIONS = 8;
+// Soft cap on how many sections we expect per unit of song length. A 25-second
+// minimum per section keeps short clips from being chopped into too many slots.
+const SECONDS_PER_SECTION = 25;
+// Minimum extra explained-variance a finer split must add to be worth another
+// button (the "elbow" threshold for choosing the section count).
+const SECTION_GAIN_THRESHOLD = 0.04;
 const WINDOW_SEC = 0.5; // resolution of the segmentation grid
 
 // ---------------------------------------------------------------------------
@@ -360,18 +369,84 @@ interface FrameRange {
   end: number;
 }
 
-// Convert segmentation results into exactly SECTION_COUNT frame ranges. When the
-// DP produced fewer segments than SECTION_COUNT (very short audio), the frame
-// range is split into SECTION_COUNT contiguous near-equal parts instead, so the
-// output is always a complete 4-button registration.
+// Residual within-segment squared error (SSE) for the optimal segmentation of
+// `values` into 1..maxSeg contiguous segments. costs[k-1] is the SSE for k
+// segments; costs[0] is the total SSE (single segment).
+function segmentationCosts(values: number[], maxSeg: number): number[] {
+  const n = values.length;
+  const segments = Math.max(1, Math.min(maxSeg, n));
+  const prefix = new Float64Array(n + 1);
+  const prefixSq = new Float64Array(n + 1);
+  for (let i = 0; i < n; i++) {
+    prefix[i + 1] = prefix[i] + values[i];
+    prefixSq[i + 1] = prefixSq[i] + values[i] * values[i];
+  }
+  const cost = (i: number, j: number): number => {
+    const len = j - i;
+    if (len <= 0) return 0;
+    const sum = prefix[j] - prefix[i];
+    const sumSq = prefixSq[j] - prefixSq[i];
+    return sumSq - (sum * sum) / len;
+  };
+  const dp: number[][] = Array.from({ length: segments + 1 }, () =>
+    new Array<number>(n + 1).fill(Infinity),
+  );
+  dp[0][0] = 0;
+  for (let s = 1; s <= segments; s++) {
+    for (let j = s; j <= n; j++) {
+      for (let i = s - 1; i < j; i++) {
+        const c = dp[s - 1][i] + cost(i, j);
+        if (c < dp[s][j]) dp[s][j] = c;
+      }
+    }
+  }
+  const out: number[] = [];
+  for (let s = 1; s <= segments; s++) out.push(dp[s][n]);
+  return out;
+}
+
+// Choose how many sections (registration buttons) the song should produce. The
+// upper bound comes from the song length (~one section per SECONDS_PER_SECTION),
+// then the energy curve's "elbow" decides the exact count: we keep adding a
+// section while it meaningfully reduces the unexplained energy variance. Result
+// is always clamped to [MIN_SECTIONS, MAX_SECTIONS].
+function chooseSectionCount(values: number[], durationSec: number): number {
+  const durationCap = Math.max(
+    MIN_SECTIONS,
+    Math.min(MAX_SECTIONS, Math.round(durationSec / SECONDS_PER_SECTION)),
+  );
+  const maxK = Math.min(durationCap, values.length);
+  if (maxK <= MIN_SECTIONS) return Math.max(MIN_SECTIONS, maxK);
+
+  const costs = segmentationCosts(values, maxK);
+  const totalSse = costs[0];
+  if (!(totalSse > 0)) return MIN_SECTIONS;
+
+  const explained = (k: number) => 1 - costs[k - 1] / totalSse;
+  let chosen = MIN_SECTIONS;
+  for (let k = MIN_SECTIONS + 1; k <= maxK; k++) {
+    if (explained(k) - explained(k - 1) >= SECTION_GAIN_THRESHOLD) {
+      chosen = k;
+    } else {
+      break;
+    }
+  }
+  return chosen;
+}
+
+// Convert segmentation results into exactly `sectionCount` frame ranges. When the
+// DP produced fewer segments than sectionCount (very short audio), the frame
+// range is split into sectionCount contiguous near-equal parts instead, so the
+// output is always a complete registration.
 function buildSectionRanges(
   frameCount: number,
   windows: Window[],
   bounds: number[],
+  sectionCount: number,
 ): FrameRange[] {
-  if (windows.length >= SECTION_COUNT && bounds.length === SECTION_COUNT + 1) {
+  if (windows.length >= sectionCount && bounds.length === sectionCount + 1) {
     const ranges: FrameRange[] = [];
-    for (let s = 0; s < SECTION_COUNT; s++) {
+    for (let s = 0; s < sectionCount; s++) {
       const wStart = bounds[s];
       const wEnd = bounds[s + 1];
       ranges.push({ start: windows[wStart].start, end: windows[wEnd - 1].end });
@@ -381,9 +456,9 @@ function buildSectionRanges(
 
   const total = Math.max(1, frameCount);
   const ranges: FrameRange[] = [];
-  for (let s = 0; s < SECTION_COUNT; s++) {
-    const start = Math.floor((s * total) / SECTION_COUNT);
-    let end = Math.floor(((s + 1) * total) / SECTION_COUNT);
+  for (let s = 0; s < sectionCount; s++) {
+    const start = Math.floor((s * total) / sectionCount);
+    let end = Math.floor(((s + 1) * total) / sectionCount);
     if (end <= start) end = start + 1;
     ranges.push({ start, end });
   }
@@ -415,10 +490,13 @@ export async function analyzeAudioFile(file: File): Promise<AudioAnalysis> {
 
   const windows = buildWindows(frames);
   const energySeries = windows.map((w) => w.energyDb);
-  const bounds = segmentBoundaries(energySeries, SECTION_COUNT);
-  // Always emit exactly SECTION_COUNT sections so the result is a complete
-  // 4-button registration even for very short or degenerate audio.
-  const ranges = buildSectionRanges(frames.count, windows, bounds);
+  // Decide how many sections this song should map to (2-8 buttons), then segment
+  // the energy curve into that many contiguous parts.
+  const sectionCount = chooseSectionCount(energySeries, buffer.duration);
+  const bounds = segmentBoundaries(energySeries, sectionCount);
+  // Always emit exactly sectionCount sections so the result is a complete
+  // registration even for very short or degenerate audio.
+  const ranges = buildSectionRanges(frames.count, windows, bounds, sectionCount);
 
   // Normalization references from the per-frame energy distribution.
   const dbSorted = Array.from(frames.rmsDb).sort((a, b) => a - b);

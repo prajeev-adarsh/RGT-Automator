@@ -4,8 +4,12 @@ import {
   useGetCatalog,
   useParseTemplate,
   useBuildTemplate,
+  getDefaultTemplate,
 } from "@workspace/api-client-react";
-import type { TemplateParseResponse } from "@workspace/api-client-react";
+import type {
+  TemplateParseResponse,
+  DefaultTemplateResponse,
+} from "@workspace/api-client-react";
 import { Upload, Activity, Cpu, Music, RefreshCw, Download, Settings2, ShieldCheck, Plus, X, Save, FolderOpen, Trash2, FileUp, Piano, Square, Loader2, Volume2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { VoicePicker } from "@/components/VoicePicker";
@@ -169,6 +173,11 @@ export default function Dashboard() {
   const [templateBase64, setTemplateBase64] = useState<string | null>(null);
   const [templateName, setTemplateName] = useState<string>("");
   const [templateData, setTemplateData] = useState<TemplateParseResponse | null>(null);
+  // Whether the currently loaded template is the bundled default (vs. an
+  // uploaded custom bank).
+  const [isDefaultTemplate, setIsDefaultTemplate] = useState(false);
+  const [defaultTemplateLoading, setDefaultTemplateLoading] = useState(false);
+  const [defaultTemplateError, setDefaultTemplateError] = useState(false);
   // buttonNumber -> chosen template voice name per part
   const [slotVoices, setSlotVoices] = useState<
     Record<number, { r1: string; r2: string; l: string }>
@@ -422,6 +431,7 @@ export default function Dashboard() {
       setTemplateBase64(base64);
       setTemplateName(file.name);
       setTemplateData(result);
+      setIsDefaultTemplate(false);
       applyDefaultSlotVoices(result);
       toast({
         title: "Template loaded",
@@ -441,6 +451,31 @@ export default function Dashboard() {
     }
   };
 
+  // Load the bundled default template so the user can export without uploading
+  // their own bank. Returns true on success.
+  const loadDefaultTemplate = useCallback(async (): Promise<boolean> => {
+    setDefaultTemplateLoading(true);
+    setDefaultTemplateError(false);
+    try {
+      const result: DefaultTemplateResponse = await getDefaultTemplate();
+      const parsed: TemplateParseResponse = {
+        registrations: result.registrations,
+        palette: result.palette,
+      };
+      setTemplateBase64(result.dataBase64);
+      setTemplateName(result.filename);
+      setTemplateData(parsed);
+      setIsDefaultTemplate(true);
+      applyDefaultSlotVoices(parsed);
+      return true;
+    } catch {
+      setDefaultTemplateError(true);
+      return false;
+    } finally {
+      setDefaultTemplateLoading(false);
+    }
+  }, [applyDefaultSlotVoices]);
+
   // Keep slot voice defaults in sync with the current song: when the analyzed
   // song changes while a template is loaded, re-derive the matched voices so we
   // never export stale assignments from a previous song.
@@ -458,9 +493,25 @@ export default function Dashboard() {
     setTemplateBase64(null);
     setTemplateName("");
     setTemplateData(null);
+    setIsDefaultTemplate(false);
     setSlotVoices({});
     parseTemplateMutation.reset();
   };
+
+  // When the export dialog opens without a template loaded, automatically pull
+  // in the bundled default bank so the user can export without uploading.
+  useEffect(() => {
+    if (
+      isExportDialogOpen &&
+      !templateData &&
+      !defaultTemplateLoading &&
+      !defaultTemplateError &&
+      !parseTemplateMutation.isPending
+    ) {
+      void loadDefaultTemplate();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isExportDialogOpen, templateData]);
 
   const handleRealExport = async () => {
     if (!registrationData || !templateBase64 || !templateData) return;
@@ -700,7 +751,7 @@ export default function Dashboard() {
           <DialogHeader>
             <DialogTitle>Save registration setup</DialogTitle>
             <DialogDescription>
-              Give this 4-button configuration a name so you can reload it later. Saving over an existing name overwrites it.
+              Give this configuration a name so you can reload it later. Saving over an existing name overwrites it.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2 py-2">
@@ -744,9 +795,10 @@ export default function Dashboard() {
           <DialogHeader>
             <DialogTitle>Export to your PSR-SX900</DialogTitle>
             <DialogDescription>
-              Upload a Registration Bank you exported from the keyboard. We keep its
-              styles, splits and effects, and swap the right-hand voice of each slot
-              to match your song. The result loads straight onto the keyboard.
+              We start from a built-in Registration Bank — no upload needed. We keep
+              its styles, splits and effects, and swap the right-hand voice of each
+              slot to match your song. Prefer your own bank? Upload one to use it
+              instead. The result loads straight onto the keyboard.
             </DialogDescription>
           </DialogHeader>
 
@@ -761,41 +813,88 @@ export default function Dashboard() {
 
           {!templateData ? (
             <div className="flex flex-col items-center justify-center border-2 border-dashed border-border/60 rounded-lg p-8 text-center">
-              <Piano className="w-10 h-10 text-muted-foreground mb-4" />
-              <p className="text-sm text-muted-foreground max-w-sm mb-6">
-                On your keyboard, export one Registration Bank to a USB stick, then
-                upload that <span className="font-mono">.rgt</span> file here as a
-                template.
-              </p>
-              <Button
-                onClick={() => templateInputRef.current?.click()}
-                disabled={parseTemplateMutation.isPending}
-                className="font-mono glow-primary"
-                data-testid="button-upload-template"
-              >
-                <FileUp className="w-4 h-4 mr-2" />
-                {parseTemplateMutation.isPending ? "READING..." : "UPLOAD TEMPLATE BANK"}
-              </Button>
+              {defaultTemplateLoading ? (
+                <>
+                  <Loader2 className="w-10 h-10 text-muted-foreground mb-4 animate-spin" />
+                  <p className="text-sm text-muted-foreground max-w-sm">
+                    Loading the built-in template bank…
+                  </p>
+                </>
+              ) : (
+                <>
+                  <Piano className="w-10 h-10 text-muted-foreground mb-4" />
+                  <p className="text-sm text-muted-foreground max-w-sm mb-6">
+                    {defaultTemplateError
+                      ? "The built-in template couldn't be loaded. Export one Registration Bank from your keyboard to a USB stick and upload that .rgt file here instead."
+                      : "On your keyboard, export one Registration Bank to a USB stick, then upload that .rgt file here as a template."}
+                  </p>
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    {defaultTemplateError && (
+                      <Button
+                        variant="outline"
+                        onClick={() => void loadDefaultTemplate()}
+                        className="font-mono"
+                        data-testid="button-retry-default-template"
+                      >
+                        <RefreshCw className="w-4 h-4 mr-2" />
+                        RETRY BUILT-IN
+                      </Button>
+                    )}
+                    <Button
+                      onClick={() => templateInputRef.current?.click()}
+                      disabled={parseTemplateMutation.isPending}
+                      className="font-mono glow-primary"
+                      data-testid="button-upload-template"
+                    >
+                      <FileUp className="w-4 h-4 mr-2" />
+                      {parseTemplateMutation.isPending ? "READING..." : "UPLOAD TEMPLATE BANK"}
+                    </Button>
+                  </div>
+                </>
+              )}
             </div>
           ) : (
             <div className="space-y-4">
               <div className="flex items-center justify-between gap-4 bg-secondary/50 p-3 rounded-md border border-border">
                 <div className="min-w-0">
-                  <p className="text-xs text-muted-foreground font-mono">TEMPLATE</p>
+                  <div className="flex items-center gap-2">
+                    <p className="text-xs text-muted-foreground font-mono">TEMPLATE</p>
+                    {isDefaultTemplate && (
+                      <span className="text-[10px] font-mono uppercase tracking-wide px-1.5 py-0.5 rounded bg-primary/15 text-primary border border-primary/30">
+                        Built-in
+                      </span>
+                    )}
+                  </div>
                   <p className="font-medium truncate" data-testid="text-template-name">
                     {templateName}
                   </p>
                 </div>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={clearTemplate}
-                  className="font-mono text-xs shrink-0"
-                  data-testid="button-change-template"
-                >
-                  <X className="w-4 h-4 mr-1" />
-                  Change
-                </Button>
+                <div className="flex items-center gap-1 shrink-0">
+                  {!isDefaultTemplate && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => void loadDefaultTemplate()}
+                      disabled={defaultTemplateLoading}
+                      className="font-mono text-xs"
+                      data-testid="button-use-default-template"
+                    >
+                      <RefreshCw className="w-4 h-4 mr-1" />
+                      Use built-in
+                    </Button>
+                  )}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => templateInputRef.current?.click()}
+                    disabled={parseTemplateMutation.isPending}
+                    className="font-mono text-xs"
+                    data-testid="button-change-template"
+                  >
+                    <FileUp className="w-4 h-4 mr-1" />
+                    {isDefaultTemplate ? "Upload own" : "Change"}
+                  </Button>
+                </div>
               </div>
 
               <div className="space-y-3 max-h-[45vh] overflow-y-auto pr-1">
@@ -1069,7 +1168,15 @@ export default function Dashboard() {
               )}
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div
+              className={`grid grid-cols-1 md:grid-cols-2 gap-6 ${
+                registrationData.buttons.length <= 2
+                  ? "lg:grid-cols-2"
+                  : registrationData.buttons.length === 3
+                    ? "lg:grid-cols-3"
+                    : "lg:grid-cols-4"
+              }`}
+            >
               {registrationData.buttons.map((btn, idx) => (
                 <RegistrationCard 
                   key={btn.buttonNumber} 

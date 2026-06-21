@@ -22,6 +22,7 @@ import type {
 import type {
   AudioAnalysis,
   Catalog,
+  DefaultTemplateResponse,
   Error,
   HealthStatus,
   RegistrationResult,
@@ -344,6 +345,85 @@ export const useParseTemplate = <TError = ErrorType<Error>,
       > => {
       return useMutation(getParseTemplateMutationOptions(options));
     }
+
+export const getGetDefaultTemplateUrl = () => {
+
+
+
+
+  return `/api/template/default`
+}
+
+/**
+ * Returns the genuine, clean registration bank bundled with the app so the user can export to the keyboard without uploading their own template. The response includes the bank as base64 plus its parsed slots and palette, ready to be patched by /template/build.
+
+ * @summary Get the built-in default registration bank
+ */
+export const getDefaultTemplate = async ( options?: RequestInit): Promise<DefaultTemplateResponse> => {
+
+  return customFetch<DefaultTemplateResponse>(getGetDefaultTemplateUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetDefaultTemplateQueryKey = () => {
+    return [
+    `/api/template/default`
+    ] as const;
+    }
+
+
+export const getGetDefaultTemplateQueryOptions = <TData = Awaited<ReturnType<typeof getDefaultTemplate>>, TError = ErrorType<Error>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getDefaultTemplate>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDefaultTemplateQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDefaultTemplate>>> = ({ signal }) => getDefaultTemplate({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDefaultTemplate>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetDefaultTemplateQueryResult = NonNullable<Awaited<ReturnType<typeof getDefaultTemplate>>>
+export type GetDefaultTemplateQueryError = ErrorType<Error>
+
+
+/**
+ * @summary Get the built-in default registration bank
+ */
+
+export function useGetDefaultTemplate<TData = Awaited<ReturnType<typeof getDefaultTemplate>>, TError = ErrorType<Error>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getDefaultTemplate>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetDefaultTemplateQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
 
 export const getBuildTemplateUrl = () => {
 

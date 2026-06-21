@@ -6,7 +6,12 @@ import {
   ParseTemplateBody,
   BuildTemplateBody,
 } from "@workspace/api-zod";
-import { getCatalog, buildRegistration } from "../../lib/rgt";
+import {
+  getCatalog,
+  buildRegistration,
+  getDefaultTemplateBuffer,
+  DEFAULT_TEMPLATE_FILENAME,
+} from "../../lib/rgt";
 import {
   parseRgt,
   serializeRgt,
@@ -56,6 +61,30 @@ router.post("/template/parse", (req, res): void => {
     req.log.warn({ err: String(err) }, "Failed to parse template bank");
     res.status(400).json({
       error: err instanceof Error ? err.message : "Could not parse the .rgt bank.",
+    });
+  }
+});
+
+router.get("/template/default", (req, res): void => {
+  try {
+    const buf = getDefaultTemplateBuffer();
+    const file = parseRgt(buf);
+    res.json({
+      filename: DEFAULT_TEMPLATE_FILENAME,
+      dataBase64: buf.toString("base64"),
+      registrations: describeRegistrations(file),
+      palette: extractPalette(file).map((v) => ({
+        voiceName: v.voiceName,
+        part: v.part,
+      })),
+    });
+  } catch (err) {
+    req.log.error({ err: String(err) }, "Failed to load default template bank");
+    res.status(400).json({
+      error:
+        err instanceof Error
+          ? err.message
+          : "Could not load the built-in default template.",
     });
   }
 });

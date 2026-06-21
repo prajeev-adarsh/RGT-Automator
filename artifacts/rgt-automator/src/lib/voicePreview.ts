@@ -14,7 +14,19 @@ export type VoiceCategory =
   | "Choir"
   | "Wind"
   | "Mallet"
-  | "Bass";
+  | "Bass"
+  // World / ethnic instrument categories. Each maps to the closest General
+  // MIDI program available in the smplr soundfont (an approximation — the real
+  // Yamaha samples cannot be reproduced in the browser).
+  | "Sitar"
+  | "Banjo"
+  | "Koto"
+  | "Shamisen"
+  | "Dulcimer"
+  | "Harp"
+  | "Fiddle"
+  | "Bagpipe"
+  | "Shanai";
 
 const GM_INSTRUMENT: Record<VoiceCategory, string> = {
   Piano: "acoustic_grand_piano",
@@ -31,6 +43,17 @@ const GM_INSTRUMENT: Record<VoiceCategory, string> = {
   Wind: "flute",
   Mallet: "glockenspiel",
   Bass: "acoustic_bass",
+  Sitar: "sitar",
+  Banjo: "banjo",
+  Koto: "koto",
+  Shamisen: "shamisen",
+  // Santoor / santur, hammered dulcimers and zithers map to GM dulcimer.
+  Dulcimer: "dulcimer",
+  Harp: "orchestral_harp",
+  Fiddle: "fiddle",
+  Bagpipe: "bag_pipe",
+  // Shanai/shehnai, bansuri-like reeds map to GM shanai (a reedy double-reed).
+  Shanai: "shanai",
 };
 
 const SUSTAINED: ReadonlySet<VoiceCategory> = new Set<VoiceCategory>([
@@ -42,30 +65,80 @@ const SUSTAINED: ReadonlySet<VoiceCategory> = new Set<VoiceCategory>([
   "Choir",
   "Wind",
   "Accordion",
+  "Bagpipe",
+  "Shanai",
+  "Fiddle",
 ]);
 
+// Qualifier / character words that decorate a Yamaha voice name but do not
+// change the underlying instrument (e.g. "Sweet! Trumpet", "Live! Strings",
+// "Studio Grand"). Stripping them lets us match on the root instrument.
+const QUALIFIER_WORDS = [
+  "sweet", "live", "cool", "studio", "real", "natural", "concert", "warm",
+  "bright", "soft", "mellow", "dynamic", "smooth", "rich", "deep", "wide",
+  "stereo", "mono", "dry", "wet", "modern", "vintage", "classic", "pop",
+  "rock", "jazz", "ballad", "session", "power", "mega", "ultra", "super",
+  "small", "large", "big", "full", "solo", "ensemble", "section", "expressive",
+  "amazing", "epic", "grand", "premium", "legacy", "fast", "slow", "gm",
+  "left", "right", "upper", "lower", "main", "layer", "split",
+];
+
+const QUALIFIER_RE = new RegExp(
+  `\\b(${QUALIFIER_WORDS.join("|")})\\b`,
+  "gi",
+);
+
+// Reduce a Yamaha voice name to its root instrument: drop the trailing voice
+// id suffix, strip "!" markers and qualifier words, and collapse whitespace.
+function rootInstrumentName(voiceName: string): string {
+  return voiceName
+    .replace(/\.[A-Za-z]\d+\.[a-z]+$/i, "") // trailing ".S001.foo" voice id
+    .replace(/!/g, " ")
+    .replace(QUALIFIER_RE, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 const KEYWORD_RULES: { match: RegExp; category: VoiceCategory }[] = [
-  { match: /(rhodes|suitcase|wurli|wurlitzer|dyno|galaxy|e\.?\s*piano|elec.*piano|ep\b)/i, category: "E.Piano" },
-  { match: /(grand|piano|upright|klavier)/i, category: "Piano" },
-  { match: /(organ|drawbar|hammond|b3|tonewheel|leslie)/i, category: "Organ" },
-  { match: /(string|strings|spiccato|orchestr|violin|viola|cello|romance|symphon|pizz)/i, category: "Strings" },
-  { match: /(brass|trumpet|trombone|\bhorn\b|tuba|cornet|flugel)/i, category: "Brass" },
-  { match: /(\bsax\b|tenor|\balto\b|soprano|baritone)/i, category: "Sax" },
-  { match: /(accordion|bandoneon|musette|tango|harmonica)/i, category: "Accordion" },
-  { match: /(choir|\bvox\b|voices?|\baah|\booh|gospel)/i, category: "Choir" },
-  { match: /(flute|\bpan\b|whistle|recorder|nadaswaram|shakuhachi|clarinet|oboe|bassoon|\bpipe\b)/i, category: "Wind" },
-  { match: /(bell|glocken|celesta|celeste|vibraphone|vibes|marimba|mallet|kalimba|music\s*box)/i, category: "Mallet" },
+  // World / ethnic instruments are checked first so their specific names win
+  // before generic family keywords (e.g. "Santoor" before any string rule).
+  { match: /(sitar|tanpura|tambura)/i, category: "Sitar" },
+  { match: /(banjo|mandolin|bouzouki|balalaika)/i, category: "Banjo" },
+  { match: /(koto|guzheng|gayageum|zither)/i, category: "Koto" },
+  { match: /(shamisen|sanshin|biwa)/i, category: "Shamisen" },
+  { match: /(santoor|santur|dulcimer|cimbalom|hammered|yangqin|qanun|kanun)/i, category: "Dulcimer" },
+  { match: /(harp|\bvina\b|veena)/i, category: "Harp" },
+  { match: /(fiddle|erhu|kemenche|kamancheh|rebab|sarangi)/i, category: "Fiddle" },
+  { match: /(bagpipe|bag\s*pipe|uilleann|gaida|zampogna)/i, category: "Bagpipe" },
+  { match: /(shanai|shehnai|nadaswaram|nadhaswaram|bansuri|suling|dizi|duduk|zurna|mizmar|sopila)/i, category: "Shanai" },
+
+  { match: /(rhodes|suitcase|wurli|wurlitzer|dyno|galaxy|e\.?\s*piano|elec.*piano|\bep\b|\bfm\b|dx7?)/i, category: "E.Piano" },
+  { match: /(grand|piano|upright|klavier|honky|clavi|clav\b|harpsichord)/i, category: "Piano" },
+  { match: /(organ|drawbar|hammond|b3|tonewheel|leslie|pipe\s*organ|theatre\s*organ)/i, category: "Organ" },
+  { match: /(string|strings|spiccato|orchestr|violin|viola|cello|contrabass|romance|symphon|pizz|legato)/i, category: "Strings" },
+  { match: /(brass|trumpet|trombone|\bhorn\b|tuba|cornet|flugel|fanfare)/i, category: "Brass" },
+  { match: /(\bsax\b|saxophone|tenor|\balto\b|soprano|baritone)/i, category: "Sax" },
+  { match: /(accordion|bandoneon|musette|tango|harmonica|melodica)/i, category: "Accordion" },
+  { match: /(choir|\bvox\b|voices?|\baah|\booh|gospel|scat|doo\b|vocal)/i, category: "Choir" },
+  { match: /(flute|\bpan\b|whistle|recorder|shakuhachi|clarinet|oboe|bassoon|\bpipe\b|piccolo|ocarina)/i, category: "Wind" },
+  { match: /(bell|glocken|celesta|celeste|vibraphone|vibes|marimba|xylophone|mallet|kalimba|steel\s*drum|music\s*box|tubular)/i, category: "Mallet" },
   { match: /(\bbass\b|fingered|slap|fretless|upright\s*bass)/i, category: "Bass" },
-  { match: /(guitar|nylon|steel|strat|telecaster|les\s*paul|jazz\s*gt|clean\s*gt|distortion)/i, category: "Guitar" },
-  { match: /(pad|atmosphere|ambient|warm|sweep|halo|aura|heaven|new\s*age|texture)/i, category: "Synth Pad" },
-  { match: /(lead|\bsaw\b|square|\bsynth\b|dance|edm|trance|super\s*saw)/i, category: "Synth Lead" },
+  { match: /(guitar|nylon|steel|strat|telecaster|les\s*paul|jazz\s*gt|clean\s*gt|distortion|overdrive|\bgt\b|ukulele)/i, category: "Guitar" },
+  { match: /(pad|atmosphere|ambient|sweep|halo|aura|heaven|new\s*age|texture)/i, category: "Synth Pad" },
+  { match: /(lead|\bsaw\b|square|\bsynth\b|dance|edm|trance|super\s*saw|sequence|arp\b)/i, category: "Synth Lead" },
 ];
 
 /** Infer a playable instrument category from a Yamaha voice name. */
 export function inferCategory(voiceName: string): VoiceCategory {
-  const name = voiceName.replace(/\.[A-Za-z]\d+\.[a-z]+$/i, "");
+  const root = rootInstrumentName(voiceName);
   for (const rule of KEYWORD_RULES) {
-    if (rule.match.test(name)) return rule.category;
+    if (rule.match.test(root)) return rule.category;
+  }
+  // Fall back to matching against the original (unstripped) name in case a
+  // qualifier word collided with the actual instrument name.
+  const raw = voiceName.replace(/\.[A-Za-z]\d+\.[a-z]+$/i, "");
+  for (const rule of KEYWORD_RULES) {
+    if (rule.match.test(raw)) return rule.category;
   }
   return "Piano";
 }
@@ -84,9 +157,21 @@ export function normalizeCategory(category: string): VoiceCategory {
   if (c.includes("lead")) return "Synth Lead";
   if (c.includes("accordion")) return "Accordion";
   if (c.includes("choir")) return "Choir";
+  // World / ethnic categories.
+  if (c.includes("sitar")) return "Sitar";
+  if (c.includes("banjo") || c.includes("mandolin")) return "Banjo";
+  if (c.includes("koto") || c.includes("guzheng")) return "Koto";
+  if (c.includes("shamisen")) return "Shamisen";
+  if (c.includes("santoor") || c.includes("santur") || c.includes("dulcimer") || c.includes("cimbalom")) return "Dulcimer";
+  if (c.includes("harp")) return "Harp";
+  if (c.includes("fiddle") || c.includes("erhu")) return "Fiddle";
+  if (c.includes("bagpipe")) return "Bagpipe";
+  if (c.includes("shanai") || c.includes("shehnai") || c.includes("bansuri") || c.includes("nadaswaram")) return "Shanai";
   if (c.includes("flute") || c.includes("wind") || c.includes("pipe")) return "Wind";
   if (c.includes("bass")) return "Bass";
-  return "Piano";
+  // World/ethnic catalog entries are sometimes grouped under a generic label;
+  // fall back to inferring from the category text itself before defaulting.
+  return inferCategory(category);
 }
 
 let audioCtx: AudioContext | null = null;

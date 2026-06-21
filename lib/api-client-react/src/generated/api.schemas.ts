@@ -169,6 +169,17 @@ export interface TemplateParseResponse {
 }
 
 /**
+ * The bundled default registration bank as base64 plus its parsed slots and voice palette.
+
+ */
+export interface DefaultTemplateResponse {
+  filename: string;
+  dataBase64: string;
+  registrations: RegInfo[];
+  palette: PaletteVoice[];
+}
+
+/**
  * An instruction to rename a slot and set its voices per part.
  */
 export interface SlotAssignment {

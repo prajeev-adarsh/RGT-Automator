@@ -176,6 +176,29 @@ export const ParseTemplateResponse = zod.object({
 
 
 /**
+ * Returns the genuine, clean registration bank bundled with the app so the user can export to the keyboard without uploading their own template. The response includes the bank as base64 plus its parsed slots and palette, ready to be patched by /template/build.
+
+ * @summary Get the built-in default registration bank
+ */
+export const GetDefaultTemplateResponse = zod.object({
+  "filename": zod.string(),
+  "dataBase64": zod.string(),
+  "registrations": zod.array(zod.object({
+  "index": zod.number(),
+  "name": zod.string(),
+  "parts": zod.array(zod.object({
+  "part": zod.string().describe('Part identifier such as R1 R2 R3 or L.'),
+  "voiceName": zod.string().nullable()
+}).describe('One keyboard part within a registration slot and its current voice.'))
+}).describe('A single registration memory slot read from a real bank.')),
+  "palette": zod.array(zod.object({
+  "voiceName": zod.string(),
+  "part": zod.string().describe('The part this voice was captured from such as R1 or L.')
+}).describe('A real voice found in the bank that can be transplanted into a slot.'))
+}).describe('The bundled default registration bank as base64 plus its parsed slots and voice palette.\n')
+
+
+/**
  * Patches a real registration bank by transplanting chosen real voices into registration slots and renaming them, returning a keyboard-loadable .rgt as base64. All untouched data is preserved byte for byte.
 
  * @summary Build a keyboard-loadable bank

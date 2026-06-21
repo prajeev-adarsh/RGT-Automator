@@ -36,6 +36,19 @@ export function getCatalog(): Catalog {
   return catalogCache;
 }
 
+// The genuine, clean registration bank bundled with the app. Used as the
+// default export template so users don't have to upload their own each time.
+export const DEFAULT_TEMPLATE_FILENAME = "RGT-Automator-Default.rgt";
+
+let defaultTemplateCache: Buffer | null = null;
+
+export function getDefaultTemplateBuffer(): Buffer {
+  if (!defaultTemplateCache) {
+    defaultTemplateCache = readFileSync(path.join(dataDir, "default_template.rgt"));
+  }
+  return defaultTemplateCache;
+}
+
 function findVoice(catalog: Catalog, name: string): CatalogEntry {
   const match = catalog.voices.find((v) => v.name === name);
   if (!match) {
@@ -118,9 +131,22 @@ function energyClass(energy: number): EnergyClass {
   return "peak";
 }
 
+// Section label ladders for each supported section count (2-8). Each ladder is
+// ordered from lowest to highest energy, so once sections are ranked by energy
+// the calmest part becomes the "Intro" and the loudest the "Finale"/"Climax".
+const SECTION_LABELS: Record<number, string[]> = {
+  2: ["Verse", "Chorus"],
+  3: ["Intro", "Verse", "Chorus"],
+  4: ["Intro", "Verse", "Chorus", "Solo"],
+  5: ["Intro", "Verse", "Bridge", "Chorus", "Solo"],
+  6: ["Intro", "Verse", "Bridge", "Chorus", "Solo", "Finale"],
+  7: ["Intro", "Verse", "Pre-Chorus", "Bridge", "Chorus", "Solo", "Finale"],
+  8: ["Intro", "Verse", "Pre-Chorus", "Bridge", "Chorus", "Solo", "Climax", "Finale"],
+};
+
 // Section roles are inferred from each section's energy *rank* within the song,
 // not from its absolute value — so a quiet song and a loud song are both
-// described relative to their own dynamics.
+// described relative to their own dynamics. Works for any section count 2-8.
 function sectionNames(energies: number[]): string[] {
   const order = energies
     .map((energy, index) => ({ energy, index }))
@@ -128,15 +154,15 @@ function sectionNames(energies: number[]): string[] {
 
   const names = new Array<string>(energies.length);
 
-  if (energies.length === 4) {
-    const labels = ["Intro", "Verse", "Chorus", "Solo"];
+  const ladder = SECTION_LABELS[energies.length];
+  if (ladder) {
     order.forEach((item, rank) => {
-      names[item.index] = labels[rank];
+      names[item.index] = ladder[rank];
     });
     return names;
   }
 
-  // Fallback for any other section count: name by absolute energy class.
+  // Fallback for any unexpected section count: name by absolute energy class.
   const classLabel: Record<EnergyClass, string> = {
     low: "Intro",
     mid: "Verse",
@@ -272,14 +298,19 @@ function deriveSongTitle(filename: string): string {
   return cleaned.replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+// The PSR-SX900 exposes 8 registration buttons per bank, so we never emit more.
+const MAX_REGISTRATION_BUTTONS = 8;
+
 export function buildRegistration(analysis: AudioAnalysis): RegistrationResult {
   const catalog = getCatalog();
   const tempo = Math.round(analysis.tempoBpm);
   const mode = analysis.mode;
 
-  const names = sectionNames(analysis.sections.map((s) => s.energy));
+  // Clamp to the hardware's 8 buttons; analysis may, in theory, yield more.
+  const sections = analysis.sections.slice(0, MAX_REGISTRATION_BUTTONS);
+  const names = sectionNames(sections.map((s) => s.energy));
 
-  const buttons: ButtonConfig[] = analysis.sections.map((section, index) => {
+  const buttons: ButtonConfig[] = sections.map((section, index) => {
     const cls = energyClass(section.energy);
     const rightLevel = rightHandLevelFor(cls);
     return {
