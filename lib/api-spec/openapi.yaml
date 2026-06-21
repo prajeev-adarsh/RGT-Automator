@@ -589,7 +589,7 @@ components:
           type: string
         sources:
           type: array
-          maxItems: 8
+          maxItems: 32
           items:
             $ref: "#/components/schemas/SourceBank"
         assignments:

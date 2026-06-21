@@ -44,6 +44,7 @@ import {
   saveEditorState,
   clearEditorState,
 } from "@/lib/editorState";
+import { MAX_RGT_BYTES, MAX_BANKS, formatBytes } from "@/lib/rgtLimits";
 
 // --- helpers ---------------------------------------------------------------
 function arrayBufferToBase64(buffer: ArrayBuffer): string {
@@ -199,8 +200,36 @@ export default function BankEditor() {
     const files = Array.from(e.target.files ?? []);
     e.target.value = "";
     if (files.length === 0) return;
-    let loaded = 0;
+
+    // Reject oversized files up front so we never send a payload the keyboard
+    // or server would refuse.
+    const sized: File[] = [];
     for (const file of files) {
+      if (file.size > MAX_RGT_BYTES) {
+        toast({
+          variant: "destructive",
+          title: `"${file.name}" is too large`,
+          description: `Registration Banks must be ${formatBytes(
+            MAX_RGT_BYTES,
+          )} or smaller. This file is ${formatBytes(
+            file.size,
+          )} and was not loaded.`,
+        });
+      } else {
+        sized.push(file);
+      }
+    }
+
+    let loaded = 0;
+    for (const file of sized) {
+      if (banks.length + loaded >= MAX_BANKS) {
+        toast({
+          variant: "destructive",
+          title: "Bank limit reached",
+          description: `You can work with up to ${MAX_BANKS} banks at once. "${file.name}" and any remaining files were not loaded.`,
+        });
+        break;
+      }
       try {
         const buffer = await file.arrayBuffer();
         const base64 = arrayBufferToBase64(buffer);
@@ -318,7 +347,6 @@ export default function BankEditor() {
 
   const handleExport = async () => {
     if (!baseBank) return;
-    const sources = banks.map((b) => ({ id: b.id, dataBase64: b.dataBase64 }));
     const composeAssignments = baseBank.data.registrations
       .map((_slot, idx) => {
         const sel = assignments[idx] ?? {};
@@ -330,6 +358,17 @@ export default function BankEditor() {
         return { slotIndex: idx, parts };
       })
       .filter((a) => a.parts.length > 0);
+
+    // Only send the base bank plus banks an assignment actually pulls a voice
+    // from. Sending every loaded bank wastes payload and can hit the source cap
+    // even when most banks are unused.
+    const referenced = new Set<string>([baseBank.id]);
+    for (const a of composeAssignments) {
+      for (const p of a.parts) referenced.add(p.sourceBankId);
+    }
+    const sources = banks
+      .filter((b) => referenced.has(b.id))
+      .map((b) => ({ id: b.id, dataBase64: b.dataBase64 }));
 
     const safeName =
       outputName.trim().replace(/[^a-zA-Z0-9-_]+/g, "_") || "composed";

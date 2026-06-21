@@ -45,6 +45,7 @@ import {
   type SavedSetup,
 } from "@/lib/savedSetups";
 import { analyzeAudioFile } from "@/lib/audioAnalysis";
+import { MAX_RGT_BYTES, formatBytes } from "@/lib/rgtLimits";
 
 // --- Real .rgt template helpers -------------------------------------------
 // Sentinel value for "do not change this slot's right-hand voice".
@@ -422,6 +423,16 @@ export default function Dashboard() {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
+    if (file.size > MAX_RGT_BYTES) {
+      toast({
+        variant: "destructive",
+        title: `"${file.name}" is too large`,
+        description: `Registration Banks must be ${formatBytes(
+          MAX_RGT_BYTES,
+        )} or smaller. This file is ${formatBytes(file.size)}.`,
+      });
+      return;
+    }
     try {
       const buffer = await file.arrayBuffer();
       const base64 = arrayBufferToBase64(buffer);

@@ -243,7 +243,7 @@ export const ComposeTemplateBody = zod.object({
   "sources": zod.array(zod.object({
   "id": zod.string().describe('A client-assigned identifier used to reference this bank in assignments.'),
   "dataBase64": zod.string().min(1).max(700000)
-}).describe('A loaded registration bank supplied as base64 with a client id.')).max(8),
+}).describe('A loaded registration bank supplied as base64 with a client id.')).max(32),
   "assignments": zod.array(zod.object({
   "slotIndex": zod.number().min(composeTemplateBodyAssignmentsItemSlotIndexMin),
   "name": zod.string().optional(),
