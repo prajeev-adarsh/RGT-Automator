@@ -226,3 +226,38 @@ export const BuildTemplateResponse = zod.object({
 }).describe('The patched keyboard-loadable bank as base64.')
 
 
+/**
+ * Builds a keyboard-loadable .rgt by starting from a base bank and transplanting chosen voices from any of the provided source banks into each slot's parts. Stateless because every bank is passed in the request, with no server-side storage.
+
+ * @summary Compose a new bank from multiple source banks
+ */
+
+
+export const composeTemplateBodyAssignmentsItemSlotIndexMin = 0;
+
+
+
+export const ComposeTemplateBody = zod.object({
+  "baseBase64": zod.string().min(1),
+  "filename": zod.string().optional(),
+  "sources": zod.array(zod.object({
+  "id": zod.string().describe('A client-assigned identifier used to reference this bank in assignments.'),
+  "dataBase64": zod.string().min(1)
+}).describe('A loaded registration bank supplied as base64 with a client id.')),
+  "assignments": zod.array(zod.object({
+  "slotIndex": zod.number().min(composeTemplateBodyAssignmentsItemSlotIndexMin),
+  "name": zod.string().optional(),
+  "parts": zod.array(zod.object({
+  "part": zod.string().describe('The target part such as R1 R2 R3 or L.'),
+  "sourceBankId": zod.string().describe('The id of the source bank the voice should be taken from.'),
+  "voiceName": zod.string().describe('The voice name to transplant from that source bank.')
+}).describe('A single part\'s voice pulled from one of the loaded source banks.')).optional()
+}).describe('Per-slot voice assignments for the composed bank.'))
+}).describe('A base bank plus source banks and per-slot voice assignments.')
+
+export const ComposeTemplateResponse = zod.object({
+  "filename": zod.string(),
+  "dataBase64": zod.string()
+}).describe('The composed keyboard-loadable bank as base64.')
+
+

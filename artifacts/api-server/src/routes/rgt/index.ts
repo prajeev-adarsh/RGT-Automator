@@ -5,6 +5,7 @@ import {
   ProcessAudioResponse,
   ParseTemplateBody,
   BuildTemplateBody,
+  ComposeTemplateBody,
 } from "@workspace/api-zod";
 import {
   getCatalog,
@@ -20,7 +21,14 @@ import {
   setRegName,
   setPartVoice,
   type PartName,
+  type CapturedVoice,
 } from "../../lib/rgtBinary";
+
+const PART_NAMES: PartName[] = ["R1", "R2", "R3", "L"];
+
+function emptyPartMap(): Record<PartName, Map<string, CapturedVoice>> {
+  return { R1: new Map(), R2: new Map(), R3: new Map(), L: new Map() };
+}
 
 const router: IRouter = Router();
 
@@ -136,6 +144,66 @@ router.post("/template/build", (req, res): void => {
     req.log.warn({ err: String(err) }, "Failed to build template bank");
     res.status(400).json({
       error: err instanceof Error ? err.message : "Could not build the .rgt bank.",
+    });
+  }
+});
+
+router.post("/template/compose", (req, res): void => {
+  const parsed = ComposeTemplateBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  try {
+    // Start from the base bank — it provides the 8-slot skeleton plus all
+    // styles, splits and effects that should carry over untouched.
+    const base = parseRgt(Buffer.from(parsed.data.baseBase64, "base64"));
+
+    // Capture each source bank's voices, keyed by id then part then name, so a
+    // voice can only be transplanted into the same part it was captured from.
+    const sourcePalettes = new Map<
+      string,
+      Record<PartName, Map<string, CapturedVoice>>
+    >();
+    for (const src of parsed.data.sources) {
+      const file = parseRgt(Buffer.from(src.dataBase64, "base64"));
+      const byPart = emptyPartMap();
+      for (const v of extractPalette(file)) {
+        byPart[v.part].set(v.voiceName, v);
+      }
+      sourcePalettes.set(src.id, byPart);
+    }
+
+    for (const slot of parsed.data.assignments) {
+      if (typeof slot.name === "string" && slot.name.length > 0) {
+        try {
+          setRegName(base, slot.slotIndex, slot.name);
+        } catch {
+          // A base slot without a name field is skipped rather than failing the
+          // whole compose.
+        }
+      }
+      for (const pa of slot.parts ?? []) {
+        if (!PART_NAMES.includes(pa.part as PartName)) continue;
+        const byPart = sourcePalettes.get(pa.sourceBankId);
+        if (!byPart) continue;
+        const voice = byPart[pa.part as PartName].get(pa.voiceName);
+        // setPartVoice safely no-ops if the target part is absent from the
+        // base slot, keeping the output loadable.
+        if (voice) setPartVoice(base, slot.slotIndex, pa.part as PartName, voice);
+      }
+    }
+
+    const out = serializeRgt(base);
+    res.json({
+      filename: parsed.data.filename ?? "composed.rgt",
+      dataBase64: out.toString("base64"),
+    });
+  } catch (err) {
+    req.log.warn({ err: String(err) }, "Failed to compose template bank");
+    res.status(400).json({
+      error:
+        err instanceof Error ? err.message : "Could not compose the .rgt bank.",
     });
   }
 });

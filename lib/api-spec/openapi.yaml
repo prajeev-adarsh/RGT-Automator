@@ -146,6 +146,35 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /template/compose:
+    post:
+      operationId: composeTemplate
+      tags: [rgt]
+      summary: Compose a new bank from multiple source banks
+      description: >
+        Builds a keyboard-loadable .rgt by starting from a base bank and
+        transplanting chosen voices from any of the provided source banks into
+        each slot's parts. Stateless because every bank is passed in the
+        request, with no server-side storage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TemplateComposeBody"
+      responses:
+        "200":
+          description: The composed keyboard-loadable bank
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TemplateComposeResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 components:
   schemas:
     HealthStatus:
@@ -490,6 +519,83 @@ components:
     TemplateBuildResponse:
       type: object
       description: The patched keyboard-loadable bank as base64.
+      properties:
+        filename:
+          type: string
+        dataBase64:
+          type: string
+      required:
+        - filename
+        - dataBase64
+    SourceBank:
+      type: object
+      description: A loaded registration bank supplied as base64 with a client id.
+      properties:
+        id:
+          type: string
+          description: A client-assigned identifier used to reference this bank in assignments.
+        dataBase64:
+          type: string
+          minLength: 1
+      required:
+        - id
+        - dataBase64
+    ComposePartAssignment:
+      type: object
+      description: A single part's voice pulled from one of the loaded source banks.
+      properties:
+        part:
+          type: string
+          description: The target part such as R1 R2 R3 or L.
+        sourceBankId:
+          type: string
+          description: The id of the source bank the voice should be taken from.
+        voiceName:
+          type: string
+          description: The voice name to transplant from that source bank.
+      required:
+        - part
+        - sourceBankId
+        - voiceName
+    ComposeSlotAssignment:
+      type: object
+      description: Per-slot voice assignments for the composed bank.
+      properties:
+        slotIndex:
+          type: integer
+          minimum: 0
+        name:
+          type: string
+        parts:
+          type: array
+          items:
+            $ref: "#/components/schemas/ComposePartAssignment"
+      required:
+        - slotIndex
+    TemplateComposeBody:
+      type: object
+      description: A base bank plus source banks and per-slot voice assignments.
+      properties:
+        baseBase64:
+          type: string
+          minLength: 1
+        filename:
+          type: string
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/SourceBank"
+        assignments:
+          type: array
+          items:
+            $ref: "#/components/schemas/ComposeSlotAssignment"
+      required:
+        - baseBase64
+        - sources
+        - assignments
+    TemplateComposeResponse:
+      type: object
+      description: The composed keyboard-loadable bank as base64.
       properties:
         filename:
           type: string

@@ -28,6 +28,8 @@ import type {
   RegistrationResult,
   TemplateBuildBody,
   TemplateBuildResponse,
+  TemplateComposeBody,
+  TemplateComposeResponse,
   TemplateParseBody,
   TemplateParseResponse
 } from './api.schemas';
@@ -496,5 +498,78 @@ export const useBuildTemplate = <TError = ErrorType<Error>,
         TContext
       > => {
       return useMutation(getBuildTemplateMutationOptions(options));
+    }
+
+export const getComposeTemplateUrl = () => {
+
+
+
+
+  return `/api/template/compose`
+}
+
+/**
+ * Builds a keyboard-loadable .rgt by starting from a base bank and transplanting chosen voices from any of the provided source banks into each slot's parts. Stateless because every bank is passed in the request, with no server-side storage.
+
+ * @summary Compose a new bank from multiple source banks
+ */
+export const composeTemplate = async (templateComposeBody: TemplateComposeBody, options?: RequestInit): Promise<TemplateComposeResponse> => {
+
+  return customFetch<TemplateComposeResponse>(getComposeTemplateUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      templateComposeBody,)
+  }
+);}
+
+
+
+
+export const getComposeTemplateMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof composeTemplate>>, TError,{data: BodyType<TemplateComposeBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof composeTemplate>>, TError,{data: BodyType<TemplateComposeBody>}, TContext> => {
+
+const mutationKey = ['composeTemplate'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof composeTemplate>>, {data: BodyType<TemplateComposeBody>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  composeTemplate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ComposeTemplateMutationResult = NonNullable<Awaited<ReturnType<typeof composeTemplate>>>
+    export type ComposeTemplateMutationBody = BodyType<TemplateComposeBody>
+    export type ComposeTemplateMutationError = ErrorType<Error>
+
+    /**
+ * @summary Compose a new bank from multiple source banks
+ */
+export const useComposeTemplate = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof composeTemplate>>, TError,{data: BodyType<TemplateComposeBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof composeTemplate>>,
+        TError,
+        {data: BodyType<TemplateComposeBody>},
+        TContext
+      > => {
+      return useMutation(getComposeTemplateMutationOptions(options));
     }
 

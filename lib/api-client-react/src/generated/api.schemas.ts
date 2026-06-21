@@ -212,3 +212,54 @@ export interface TemplateBuildResponse {
   dataBase64: string;
 }
 
+/**
+ * A loaded registration bank supplied as base64 with a client id.
+ */
+export interface SourceBank {
+  /** A client-assigned identifier used to reference this bank in assignments. */
+  id: string;
+  /** @minLength 1 */
+  dataBase64: string;
+}
+
+/**
+ * A single part's voice pulled from one of the loaded source banks.
+ */
+export interface ComposePartAssignment {
+  /** The target part such as R1 R2 R3 or L. */
+  part: string;
+  /** The id of the source bank the voice should be taken from. */
+  sourceBankId: string;
+  /** The voice name to transplant from that source bank. */
+  voiceName: string;
+}
+
+/**
+ * Per-slot voice assignments for the composed bank.
+ */
+export interface ComposeSlotAssignment {
+  /** @minimum 0 */
+  slotIndex: number;
+  name?: string;
+  parts?: ComposePartAssignment[];
+}
+
+/**
+ * A base bank plus source banks and per-slot voice assignments.
+ */
+export interface TemplateComposeBody {
+  /** @minLength 1 */
+  baseBase64: string;
+  filename?: string;
+  sources: SourceBank[];
+  assignments: ComposeSlotAssignment[];
+}
+
+/**
+ * The composed keyboard-loadable bank as base64.
+ */
+export interface TemplateComposeResponse {
+  filename: string;
+  dataBase64: string;
+}
+
