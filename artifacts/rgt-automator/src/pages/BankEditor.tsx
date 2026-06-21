@@ -368,8 +368,8 @@ export default function BankEditor() {
     <div className="min-h-[calc(100dvh-3rem)] w-full p-4 md:p-8 flex flex-col items-center">
       <div className="w-full max-w-6xl space-y-6">
         <header className="flex items-center gap-3 pb-4 border-b border-border/50">
-          <div className="w-10 h-10 rounded bg-primary/10 border border-primary/30 flex items-center justify-center">
-            <Layers className="w-5 h-5 text-primary" />
+          <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-primary to-[hsl(230_75%_45%)] flex items-center justify-center shadow-sm shadow-primary/20">
+            <Layers className="w-5 h-5 text-white" />
           </div>
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-foreground m-0 leading-tight">

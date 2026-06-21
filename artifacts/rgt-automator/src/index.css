@@ -111,4 +111,15 @@
     border: 1px solid hsl(var(--border));
     box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
   }
+
+  /* Soft royal-blue wash used behind landing / page headers. */
+  .hero-surface {
+    background:
+      radial-gradient(
+        60% 70% at 50% 0%,
+        hsl(230 75% 55% / 0.1),
+        transparent 70%
+      ),
+      linear-gradient(180deg, hsl(240 10% 99%), hsl(0 0% 98%));
+  }
 }

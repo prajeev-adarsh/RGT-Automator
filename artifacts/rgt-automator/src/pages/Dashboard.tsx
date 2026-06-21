@@ -649,8 +649,8 @@ export default function Dashboard() {
       {/* Header */}
       <header className="w-full max-w-6xl flex items-center justify-between mb-8 pb-4 border-b border-border/50">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded bg-primary/10 border border-primary/30 flex items-center justify-center ">
-            <Settings2 className="w-5 h-5 text-primary" />
+          <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-primary to-[hsl(230_75%_45%)] flex items-center justify-center shadow-sm shadow-primary/20">
+            <Settings2 className="w-5 h-5 text-white" />
           </div>
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-foreground m-0 leading-tight">RGT-Automator</h1>
@@ -1091,8 +1091,8 @@ export default function Dashboard() {
             onDrop={handleDrop}
             data-testid="dropzone-upload"
           >
-            <div className="w-20 h-20 rounded-full bg-secondary flex items-center justify-center mb-6 shadow-inner">
-              <Upload className={`w-8 h-8 ${isDragging ? "text-primary animate-bounce" : "text-muted-foreground"}`} />
+            <div className="w-20 h-20 rounded-full bg-gradient-to-br from-primary/15 to-primary/5 border border-primary/20 flex items-center justify-center mb-6">
+              <Upload className={`w-8 h-8 ${isDragging ? "text-primary animate-bounce" : "text-primary/70"}`} />
             </div>
             <h2 className="text-2xl font-semibold mb-2 tracking-tight">Upload a song to start</h2>
             <p className="text-muted-foreground max-w-md mb-8 leading-relaxed">

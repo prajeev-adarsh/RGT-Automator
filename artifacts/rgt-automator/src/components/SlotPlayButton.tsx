@@ -61,7 +61,7 @@ export function SlotPlayButton({
       aria-label={playing ? `Stop ${label}` : `Play ${label}`}
       data-testid={testId}
       className={cn(
-        "inline-flex h-7 items-center gap-1.5 shrink-0 rounded-md border border-border bg-black/30 px-2 text-[10px] font-mono uppercase tracking-wide text-muted-foreground hover:text-foreground hover:border-primary/40 transition-colors disabled:opacity-40 disabled:pointer-events-none",
+        "inline-flex h-7 items-center gap-1.5 shrink-0 rounded-md border border-border bg-muted px-2 text-[10px] font-mono uppercase tracking-wide text-muted-foreground hover:text-foreground hover:border-primary/40 transition-colors disabled:opacity-40 disabled:pointer-events-none",
         className,
       )}
     >
