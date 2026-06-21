@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   useParseTemplate,
   useComposeTemplate,
@@ -39,6 +39,11 @@ import {
   type VoiceSelection,
   type BankVoiceGroup,
 } from "@/components/EditorVoicePicker";
+import {
+  loadEditorState,
+  saveEditorState,
+  clearEditorState,
+} from "@/lib/editorState";
 
 // --- helpers ---------------------------------------------------------------
 function arrayBufferToBase64(buffer: ArrayBuffer): string {
@@ -82,12 +87,30 @@ export default function BankEditor() {
   const parseTemplateMutation = useParseTemplate();
   const composeMutation = useComposeTemplate();
 
-  const [banks, setBanks] = useState<LoadedBank[]>([]);
-  const [baseBankId, setBaseBankId] = useState<string | null>(null);
-  const [assignments, setAssignments] = useState<Assignments>({});
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
-  const [outputName, setOutputName] = useState("composed");
+  // Restore any working session persisted before a refresh / accidental
+  // navigation so the user never loses loaded banks and pending assignments.
+  const [restored] = useState(() => loadEditorState());
+
+  const [banks, setBanks] = useState<LoadedBank[]>(
+    () => restored?.banks ?? [],
+  );
+  const [baseBankId, setBaseBankId] = useState<string | null>(
+    () => restored?.baseBankId ?? null,
+  );
+  const [assignments, setAssignments] = useState<Assignments>(
+    () => restored?.assignments ?? {},
+  );
+  const [expanded, setExpanded] = useState<Record<string, boolean>>(
+    () => restored?.expanded ?? {},
+  );
+  const [outputName, setOutputName] = useState(
+    () => restored?.outputName ?? "composed",
+  );
   const [loadingDefault, setLoadingDefault] = useState(false);
+
+  // When persistence fails (e.g. localStorage quota exceeded) we fall back to a
+  // browser "leave site?" prompt so unsaved work is still protected.
+  const [persistFailed, setPersistFailed] = useState(false);
 
   const uploadRef = useRef<HTMLInputElement>(null);
 
@@ -95,6 +118,40 @@ export default function BankEditor() {
     () => banks.find((b) => b.id === baseBankId) ?? null,
     [banks, baseBankId],
   );
+
+  // Whether the user has work that would be lost on a refresh / navigation.
+  const isDirty = banks.length > 0 || Object.keys(assignments).length > 0;
+
+  // Persist the working session on every change so a refresh or accidental
+  // navigation restores it. If persistence fails, flag it so the leave guard
+  // below can warn the user instead.
+  useEffect(() => {
+    if (!isDirty) {
+      clearEditorState();
+      setPersistFailed(false);
+      return;
+    }
+    const ok = saveEditorState({
+      banks,
+      baseBankId,
+      assignments,
+      expanded,
+      outputName,
+    });
+    setPersistFailed(!ok);
+  }, [isDirty, banks, baseBankId, assignments, expanded, outputName]);
+
+  // Fallback only: when state could not be persisted, warn before unload so the
+  // user does not silently lose their unsaved work.
+  useEffect(() => {
+    if (!isDirty || !persistFailed) return;
+    const handler = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [isDirty, persistFailed]);
 
   // Voices available per part, grouped by source bank, for the cross-bank picker.
   const groupsByPart = useMemo(() => {
