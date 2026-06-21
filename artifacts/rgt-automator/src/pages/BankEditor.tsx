@@ -32,6 +32,8 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { VoicePlayButton } from "@/components/VoicePlayButton";
+import { SlotPlayButton } from "@/components/SlotPlayButton";
+import type { LayerSpec } from "@/lib/voicePreview";
 import {
   EditorVoicePicker,
   type VoiceSelection,
@@ -448,7 +450,22 @@ export default function BankEditor() {
                     </button>
                     {isOpen && (
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 p-3 pt-0">
-                        {bank.data.registrations.map((slot) => (
+                        {bank.data.registrations.map((slot) => {
+                          const slotLayers: LayerSpec[] = PARTS.flatMap(
+                            (part) => {
+                              const p = slot.parts.find(
+                                (x) => x.part === part.key,
+                              );
+                              if (!p || !p.voiceName) return [];
+                              return [
+                                {
+                                  voiceName: p.voiceName,
+                                  octave: part.octave,
+                                },
+                              ];
+                            },
+                          );
+                          return (
                           <div
                             key={slot.index}
                             className="rounded border border-border/60 bg-black/30 p-2.5 space-y-2"
@@ -464,6 +481,12 @@ export default function BankEditor() {
                               <span className="text-xs font-medium truncate">
                                 {slot.name || `Reg ${slot.index}`}
                               </span>
+                              <SlotPlayButton
+                                layers={slotLayers}
+                                label={`${slot.name || `Reg ${slot.index}`} (all parts)`}
+                                className="ml-auto"
+                                testId={`inspect-play-slot-${bank.id}-${slot.index}`}
+                              />
                             </div>
                             <div className="space-y-1">
                               {PARTS.map((part) => {
@@ -492,7 +515,8 @@ export default function BankEditor() {
                               })}
                             </div>
                           </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     )}
                   </div>
@@ -576,6 +600,16 @@ export default function BankEditor() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {baseBank.data.registrations.map((slot, idx) => {
                     const slotSel = assignments[idx] ?? {};
+                    const composeLayers: LayerSpec[] = PARTS.flatMap((part) => {
+                      const basePart = slot.parts.find(
+                        (x) => x.part === part.key,
+                      );
+                      if (!basePart) return [];
+                      const sel = slotSel[part.key];
+                      const voiceName = sel?.voiceName ?? basePart.voiceName;
+                      if (!voiceName) return [];
+                      return [{ voiceName, octave: part.octave }];
+                    });
                     return (
                       <div
                         key={idx}
@@ -589,6 +623,12 @@ export default function BankEditor() {
                           <span className="text-sm font-medium truncate">
                             {slot.name || `Reg ${slot.index}`}
                           </span>
+                          <SlotPlayButton
+                            layers={composeLayers}
+                            label={`${slot.name || `Reg ${slot.index}`} (all parts)`}
+                            className="ml-auto"
+                            testId={`compose-play-slot-${idx}`}
+                          />
                         </div>
                         <div className="space-y-2">
                           {PARTS.map((part) => {
