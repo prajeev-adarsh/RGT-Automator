@@ -399,6 +399,7 @@ components:
         dataBase64:
           type: string
           minLength: 1
+          maxLength: 700000
       required:
         - filename
         - dataBase64
@@ -507,10 +508,12 @@ components:
         templateBase64:
           type: string
           minLength: 1
+          maxLength: 700000
         filename:
           type: string
         assignments:
           type: array
+          maxItems: 8
           items:
             $ref: "#/components/schemas/SlotAssignment"
       required:
@@ -537,6 +540,7 @@ components:
         dataBase64:
           type: string
           minLength: 1
+          maxLength: 700000
       required:
         - id
         - dataBase64
@@ -568,6 +572,7 @@ components:
           type: string
         parts:
           type: array
+          maxItems: 4
           items:
             $ref: "#/components/schemas/ComposePartAssignment"
       required:
@@ -579,14 +584,17 @@ components:
         baseBase64:
           type: string
           minLength: 1
+          maxLength: 700000
         filename:
           type: string
         sources:
           type: array
+          maxItems: 8
           items:
             $ref: "#/components/schemas/SourceBank"
         assignments:
           type: array
+          maxItems: 8
           items:
             $ref: "#/components/schemas/ComposeSlotAssignment"
       required:

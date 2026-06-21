@@ -156,7 +156,7 @@ export const ProcessAudioResponse = zod.object({
 
 export const ParseTemplateBody = zod.object({
   "filename": zod.string(),
-  "dataBase64": zod.string().min(1)
+  "dataBase64": zod.string().min(1).max(700000)
 }).describe('A real Yamaha registration bank uploaded as base64 for parsing.')
 
 export const ParseTemplateResponse = zod.object({
@@ -209,7 +209,7 @@ export const buildTemplateBodyAssignmentsItemSlotIndexMin = 0;
 
 
 export const BuildTemplateBody = zod.object({
-  "templateBase64": zod.string().min(1),
+  "templateBase64": zod.string().min(1).max(700000),
   "filename": zod.string().optional(),
   "assignments": zod.array(zod.object({
   "slotIndex": zod.number().min(buildTemplateBodyAssignmentsItemSlotIndexMin),
@@ -217,7 +217,7 @@ export const BuildTemplateBody = zod.object({
   "r1VoiceName": zod.string().optional().describe('The palette voice name to transplant into the right hand main part.'),
   "r2VoiceName": zod.string().optional().describe('The palette voice name to transplant into the right hand layer part.'),
   "lVoiceName": zod.string().optional().describe('The palette voice name to transplant into the left hand part.')
-}).describe('An instruction to rename a slot and set its voices per part.'))
+}).describe('An instruction to rename a slot and set its voices per part.')).max(8)
 }).describe('A template bank plus per slot assignments used to patch it.')
 
 export const BuildTemplateResponse = zod.object({
@@ -238,12 +238,12 @@ export const composeTemplateBodyAssignmentsItemSlotIndexMin = 0;
 
 
 export const ComposeTemplateBody = zod.object({
-  "baseBase64": zod.string().min(1),
+  "baseBase64": zod.string().min(1).max(700000),
   "filename": zod.string().optional(),
   "sources": zod.array(zod.object({
   "id": zod.string().describe('A client-assigned identifier used to reference this bank in assignments.'),
-  "dataBase64": zod.string().min(1)
-}).describe('A loaded registration bank supplied as base64 with a client id.')),
+  "dataBase64": zod.string().min(1).max(700000)
+}).describe('A loaded registration bank supplied as base64 with a client id.')).max(8),
   "assignments": zod.array(zod.object({
   "slotIndex": zod.number().min(composeTemplateBodyAssignmentsItemSlotIndexMin),
   "name": zod.string().optional(),
@@ -251,8 +251,8 @@ export const ComposeTemplateBody = zod.object({
   "part": zod.string().describe('The target part such as R1 R2 R3 or L.'),
   "sourceBankId": zod.string().describe('The id of the source bank the voice should be taken from.'),
   "voiceName": zod.string().describe('The voice name to transplant from that source bank.')
-}).describe('A single part\'s voice pulled from one of the loaded source banks.')).optional()
-}).describe('Per-slot voice assignments for the composed bank.'))
+}).describe('A single part\'s voice pulled from one of the loaded source banks.')).max(4).optional()
+}).describe('Per-slot voice assignments for the composed bank.')).max(8)
 }).describe('A base bank plus source banks and per-slot voice assignments.')
 
 export const ComposeTemplateResponse = zod.object({

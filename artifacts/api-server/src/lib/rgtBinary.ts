@@ -42,6 +42,10 @@ const PART_CHUNKS: Record<PartName, { block: number; aux: number; path: number }
 const NAME_CHUNK = 0x01; // GPm idx holding the registration name
 const SIZE_OFFSET = 0x10; // u32 BE file size
 
+// Hard limits to prevent resource-exhaustion on attacker-crafted payloads.
+const MAX_DECODED_BYTES = 512 * 1024; // 512 KB — generous for real .rgt banks
+const MAX_CHUNKS = 2_000; // real banks have ~hundreds of chunks
+
 function isTagByte(c: number): boolean {
   return (c >= 0x41 && c <= 0x5a) || (c >= 0x61 && c <= 0x7a);
 }
@@ -55,7 +59,7 @@ function isTagAt(buf: Buffer, o: number): boolean {
   );
 }
 
-function parseChunks(buf: Buffer, start: number, end: number): RgtNode[] {
+function parseChunks(buf: Buffer, start: number, end: number, depth = 0): RgtNode[] {
   const out: RgtNode[] = [];
   let pos = start;
   while (pos <= end - 6) {
@@ -72,16 +76,24 @@ function parseChunks(buf: Buffer, start: number, end: number): RgtNode[] {
       children: null,
     };
     // Only the 8 registration containers hold nested chunks.
-    if (tag === "BHd" && idx === 0x00) {
-      node.children = parseChunks(buf, dataStart, dataStart + len);
+    if (tag === "BHd" && idx === 0x00 && depth === 0) {
+      node.children = parseChunks(buf, dataStart, dataStart + len, depth + 1);
     }
     out.push(node);
+    if (out.length > MAX_CHUNKS) {
+      throw new Error("Chunk count limit exceeded; file is too large or malformed.");
+    }
     pos = dataStart + len;
   }
   return out;
 }
 
 export function parseRgt(buf: Buffer): RgtFile {
+  if (buf.length > MAX_DECODED_BYTES) {
+    throw new Error(
+      `Registration bank exceeds the maximum allowed size (${MAX_DECODED_BYTES} bytes).`,
+    );
+  }
   if (buf.toString("latin1", 0, 4) !== "SpfF") {
     throw new Error("Not a Yamaha .rgt bank (missing SpfF header).");
   }
