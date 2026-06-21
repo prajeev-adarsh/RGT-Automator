@@ -373,17 +373,6 @@ export default function Dashboard() {
     ));
   };
 
-  const handleExport = () => {
-    if (!registrationData) return;
-    const blob = new Blob([JSON.stringify(registrationData, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'song_data.rgt';
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
   const openExportDialog = () => {
     if (!registrationData) return;
     setIsExportDialogOpen(true);
@@ -696,10 +685,6 @@ export default function Dashboard() {
               <Button variant="outline" size="sm" onClick={handleReset} className="font-mono text-xs" data-testid="button-reset">
                 <RefreshCw className="w-4 h-4 mr-2" />
                 RESET
-              </Button>
-              <Button variant="outline" onClick={handleExport} size="sm" className="font-mono text-xs" data-testid="button-export">
-                <Download className="w-4 h-4 mr-2" />
-                PLAN (JSON)
               </Button>
               <Button onClick={openExportDialog} size="sm" className="font-mono text-xs glow-primary" data-testid="button-export-keyboard">
                 <Piano className="w-4 h-4 mr-2" />
