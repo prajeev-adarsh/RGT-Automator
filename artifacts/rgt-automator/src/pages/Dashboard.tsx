@@ -109,10 +109,10 @@ function longestCommonSubstr(a: string, b: string): number {
 const VOICE_CATEGORY_RULES: Array<[string, string[]]> = [
   ["epiano", ["epiano", "rhodes", "suitcase", "wurli", "wurlitzer", "dx7", "fmpiano", "electricpiano"]],
   ["piano", ["grand", "piano", "klavier", "honkytonk"]],
-  ["organ", ["organ", "hammond", "drawbar", "leslie", "harmonium", "shruti"]],
-  ["guitar", ["guitar", "gtr", "strat", "lespaul", "telecaster", "nylon", "steel", "amp", "sitar", "veena", "vichitra", "sarod"]],
+  ["organ", ["organ", "hammond", "drawbar", "leslie", "harmonium", "harmoni", "hamonium", "hamoium", "shruti"]],
+  ["guitar", ["guitar", "gtr", "strat", "lespaul", "telecaster", "nylon", "steel", "amp", "sitar", "veena", "vichitra", "sarod", "mandolin", "banjo", "benjo"]],
   ["brass", ["brass", "trumpet", "trombone", "horn", "sax", "saxophone", "tuba", "flugel"]],
-  ["strings", ["strings", "violin", "cello", "viola", "orchestra", "spiccato", "quartet", "pizz", "ensemble", "fiddle", "santoor", "santur", "sarangi", "dilruba", "esraj"]],
+  ["strings", ["strings", "violin", "cello", "viola", "orchestra", "spiccato", "quartet", "pizz", "ensemble", "fiddle", "santoor", "santur", "sarangi", "dilruba", "esraj", "dulcimer", "hackbrett", "cimbalom"]],
   ["accordion", ["accordion", "musette", "bandoneon", "bayan"]],
   ["wind", ["flute", "bansuri", "venu", "panflute", "nadaswaram", "nagaswaram", "shehnai", "shenai", "pungi", "algoza", "shakuhachi", "clarinet", "oboe", "whistle", "recorder"]],
   ["choir", ["choir", "vocal", "voice", "aah", "ooh"]],
