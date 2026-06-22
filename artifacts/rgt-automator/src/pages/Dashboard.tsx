@@ -92,10 +92,46 @@ function longestCommonSubstr(a: string, b: string): number {
   return best;
 }
 
-// Pick the template voice whose name best matches a desired voice name.
+// Group voices into instrument families. The Song-to-Bank engine recommends
+// real Yamaha voice names (e.g. "Stage E.Piano", "Power Brass"), but the loaded
+// bank often uses a completely different naming convention (e.g. "SuitcaseHard",
+// "80sStackBrass"). Matching by raw text alone then picks the wrong instrument
+// (an e-piano becomes a lead because both contain "stage"). Categorising both
+// names first lets us match the closest *kind* of voice that actually exists in
+// the bank. Rules are checked in order, so the first match wins.
+const VOICE_CATEGORY_RULES: Array<[string, string[]]> = [
+  ["epiano", ["epiano", "rhodes", "suitcase", "wurli", "wurlitzer", "dx7", "fmpiano", "electricpiano"]],
+  ["piano", ["grand", "piano", "klavier", "honkytonk"]],
+  ["organ", ["organ", "hammond", "drawbar", "leslie"]],
+  ["guitar", ["guitar", "gtr", "strat", "lespaul", "telecaster", "nylon", "steel", "amp"]],
+  ["brass", ["brass", "trumpet", "trombone", "horn", "sax", "saxophone", "tuba", "flugel"]],
+  ["strings", ["strings", "violin", "cello", "viola", "orchestra", "spiccato", "quartet", "pizz", "ensemble", "fiddle"]],
+  ["accordion", ["accordion", "musette", "bandoneon", "bayan"]],
+  ["wind", ["flute", "bansuri", "panflute", "nadaswaram", "shakuhachi", "clarinet", "oboe", "whistle", "recorder"]],
+  ["choir", ["choir", "vocal", "voice", "aah", "ooh"]],
+  ["bass", ["bass"]],
+  ["lead", ["lead", "saw", "square", "synth", "tranc", "chordz", "pulse", "distortion"]],
+  ["pad", ["pad", "atmos", "atmosphere", "sweep", "warm", "heaven", "ambient", "newage"]],
+];
+
+function voiceCategory(name: string): string {
+  const n = normalizeVoice(name);
+  for (const [category, keys] of VOICE_CATEGORY_RULES) {
+    for (const key of keys) {
+      if (n.includes(key)) return category;
+    }
+  }
+  return "other";
+}
+
+// Pick the template voice whose name best matches a desired voice name. Exact
+// and substring name matches win first; otherwise we strongly prefer a voice of
+// the same instrument family, falling back to longest-common-substring as a
+// tiebreak.
 function nearestVoice(target: string, options: string[]): string {
   if (options.length === 0) return "";
   const t = normalizeVoice(target);
+  const targetCat = voiceCategory(target);
   let best = options[0];
   let bestScore = -1;
   for (const option of options) {
@@ -103,7 +139,11 @@ function nearestVoice(target: string, options: string[]): string {
     let score: number;
     if (n === t) score = 10000;
     else if (n.includes(t) || t.includes(n)) score = 5000 + Math.min(n.length, t.length);
-    else score = longestCommonSubstr(t, n);
+    else {
+      const sub = longestCommonSubstr(t, n);
+      const sameCategory = targetCat !== "other" && voiceCategory(option) === targetCat;
+      score = (sameCategory ? 2000 : 0) + sub;
+    }
     if (score > bestScore) {
       bestScore = score;
       best = option;

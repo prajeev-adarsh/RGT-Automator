@@ -1,1 +1,2 @@
 - [Compose request caps](compose-caps.md) — the three .rgt compose array caps mean different things; don't confuse the bank count with the 8 registration slots.
+- [Song-to-Bank voice matching](song-to-bank-voice-matching.md) — recommended voices and bank palette use different name namespaces; match by instrument family, not raw text.
