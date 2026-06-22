@@ -99,20 +99,47 @@ function longestCommonSubstr(a: string, b: string): number {
 // (an e-piano becomes a lead because both contain "stage"). Categorising both
 // names first lets us match the closest *kind* of voice that actually exists in
 // the bank. Rules are checked in order, so the first match wins.
+// Indian instruments are folded into the closest Western family so that a
+// recommendation (always a Western family) can land on an Indian voice when the
+// loaded bank has one: plucked drones/leads (sitar, veena, sarod) -> guitar,
+// bowed (sarangi, dilruba, esraj) and hammered (santoor) -> strings, reed/flute
+// (bansuri, shehnai, nadaswaram, venu) -> wind, harmonium -> organ, tanpura
+// drone -> pad. Percussion (tabla, dholak...) gets its own family so it never
+// lands on a melodic R1/R2/L slot.
 const VOICE_CATEGORY_RULES: Array<[string, string[]]> = [
   ["epiano", ["epiano", "rhodes", "suitcase", "wurli", "wurlitzer", "dx7", "fmpiano", "electricpiano"]],
   ["piano", ["grand", "piano", "klavier", "honkytonk"]],
-  ["organ", ["organ", "hammond", "drawbar", "leslie"]],
-  ["guitar", ["guitar", "gtr", "strat", "lespaul", "telecaster", "nylon", "steel", "amp"]],
+  ["organ", ["organ", "hammond", "drawbar", "leslie", "harmonium", "shruti"]],
+  ["guitar", ["guitar", "gtr", "strat", "lespaul", "telecaster", "nylon", "steel", "amp", "sitar", "veena", "vichitra", "sarod"]],
   ["brass", ["brass", "trumpet", "trombone", "horn", "sax", "saxophone", "tuba", "flugel"]],
-  ["strings", ["strings", "violin", "cello", "viola", "orchestra", "spiccato", "quartet", "pizz", "ensemble", "fiddle"]],
+  ["strings", ["strings", "violin", "cello", "viola", "orchestra", "spiccato", "quartet", "pizz", "ensemble", "fiddle", "santoor", "santur", "sarangi", "dilruba", "esraj"]],
   ["accordion", ["accordion", "musette", "bandoneon", "bayan"]],
-  ["wind", ["flute", "bansuri", "panflute", "nadaswaram", "shakuhachi", "clarinet", "oboe", "whistle", "recorder"]],
+  ["wind", ["flute", "bansuri", "venu", "panflute", "nadaswaram", "nagaswaram", "shehnai", "shenai", "pungi", "algoza", "shakuhachi", "clarinet", "oboe", "whistle", "recorder"]],
   ["choir", ["choir", "vocal", "voice", "aah", "ooh"]],
   ["bass", ["bass"]],
+  ["percussion", ["tabla", "dholak", "mridangam", "mridang", "pakhawaj", "ghatam", "kanjira", "tavil", "dhol", "conga", "bongo", "djembe"]],
   ["lead", ["lead", "saw", "square", "synth", "tranc", "chordz", "pulse", "distortion"]],
-  ["pad", ["pad", "atmos", "atmosphere", "sweep", "warm", "heaven", "ambient", "newage"]],
+  ["pad", ["pad", "atmos", "atmosphere", "sweep", "warm", "heaven", "ambient", "newage", "tanpura", "tambura", "tanpoora", "drone"]],
 ];
+
+// When the bank has no voice of the exact same family, fall back to a musically
+// related family before giving up to raw text similarity. This is what lets a
+// Western recommendation map gracefully onto an Indian-only bank, e.g. a peak
+// "Distortion Lead" -> Sitar, "Power Brass" -> Bansuri/Shehnai, "Concert Grand"
+// -> Harmonium/Santoor.
+const VOICE_CATEGORY_AFFINITY: Record<string, string[]> = {
+  piano: ["epiano", "organ", "strings"],
+  epiano: ["piano", "organ"],
+  organ: ["accordion", "pad", "piano"],
+  guitar: ["strings", "lead"],
+  lead: ["guitar", "wind", "brass"],
+  brass: ["wind", "lead"],
+  strings: ["pad", "guitar", "wind"],
+  pad: ["strings", "organ"],
+  wind: ["lead", "strings", "brass"],
+  accordion: ["organ"],
+  choir: ["pad", "strings"],
+};
 
 function voiceCategory(name: string): string {
   const n = normalizeVoice(name);
@@ -125,13 +152,14 @@ function voiceCategory(name: string): string {
 }
 
 // Pick the template voice whose name best matches a desired voice name. Exact
-// and substring name matches win first; otherwise we strongly prefer a voice of
-// the same instrument family, falling back to longest-common-substring as a
-// tiebreak.
+// and substring name matches win first; otherwise we prefer a voice of the same
+// instrument family, then a musically related family (affinity), with
+// longest-common-substring as a final tiebreak.
 function nearestVoice(target: string, options: string[]): string {
   if (options.length === 0) return "";
   const t = normalizeVoice(target);
   const targetCat = voiceCategory(target);
+  const related = targetCat !== "other" ? (VOICE_CATEGORY_AFFINITY[targetCat] ?? []) : [];
   let best = options[0];
   let bestScore = -1;
   for (const option of options) {
@@ -141,8 +169,15 @@ function nearestVoice(target: string, options: string[]): string {
     else if (n.includes(t) || t.includes(n)) score = 5000 + Math.min(n.length, t.length);
     else {
       const sub = longestCommonSubstr(t, n);
-      const sameCategory = targetCat !== "other" && voiceCategory(option) === targetCat;
-      score = (sameCategory ? 2000 : 0) + sub;
+      const optionCat = voiceCategory(option);
+      if (optionCat === "percussion" && targetCat !== "percussion") {
+        // Percussion (tabla, dholak, ...) must never be picked for a melodic
+        // R1/R2/L slot. Score below every other option so it's only ever used as
+        // an absolute last resort (i.e. the bank has nothing but percussion).
+        score = -1;
+      } else if (targetCat !== "other" && optionCat === targetCat) score = 2000 + sub;
+      else if (related.includes(optionCat)) score = 1000 + sub;
+      else score = sub;
     }
     if (score > bestScore) {
       bestScore = score;
